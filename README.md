@@ -1,17 +1,21 @@
-# WABEST Live Pronta — para OBS
+<p align="center">
+  <img src="docs/logo-wabest-games.png" alt="Logo do canal WABEST GAMES" width="180">
+</p>
 
-Programa gratuito para Windows que deixa o OBS Studio pronto para fazer live no **YouTube**, na **Twitch** e na **Kick**, em uma, duas ou nas três ao mesmo tempo, de acordo com o computador e a internet de quem usa.
+<h1 align="center">WABEST Live Pronta — para OBS</h1>
+
+Programa gratuito para Windows que deixa o OBS Studio pronto para fazer live no **YouTube**, na **Twitch**, na **Kick** ou em outra plataforma, em uma ou em várias ao mesmo tempo, de acordo com o computador e a internet de quem usa.
 
 Feito para quem está começando, inclusive com PC mais simples. Em PCs mais fortes, ele aproveita a máquina e sugere uma qualidade maior.
 
-> **Situação:** em desenvolvimento. Esta versão é um protótipo que **só faz o diagnóstico**: lê o computador, mede o upload e diz o que o PC aguenta. Ela não abre nem altera o OBS.
+> **Situação:** versão de teste. Os 4 passos já funcionam, mas o programa ainda está sendo testado em PCs de verdade e **ainda não tem assinatura digital**: o Windows pode mostrar "O Windows protegeu o computador", e no Windows 11 com o Controle Inteligente de Aplicativos ligado ele não abre. Baixe em [Releases](https://github.com/wabestgames/wabest-live-pronta/releases).
 
-## Como vai funcionar
+## Como funciona
 
-1. **Diagnóstico:** lê o processador, a memória, a placa de vídeo, a versão do OBS, a conexão (cabo ou Wi-Fi) e mede o upload.
-2. **Veredito:** diz com sinceridade até quantas plataformas o PC aguenta ao mesmo tempo e em qual qualidade.
-3. **Configuração:** a pessoa escolhe onde quer transmitir e o programa cria um perfil novo no OBS, sem apagar o que já existia. Tudo pode ser mudado; o programa só avisa quando uma escolha pode travar a live.
-4. **Teste:** 2 minutos de teste e um relatório dizendo se está tudo certo ou o que ajustar.
+1. **Diagnóstico:** lê o processador, a memória, a placa de vídeo, a versão do OBS, a conexão (cabo ou Wi-Fi) e mede o upload. Diz com sinceridade até quantas plataformas o PC aguenta ao mesmo tempo e em qual qualidade.
+2. **Escolhas:** onde transmitir (com a chave de cada plataforma), a qualidade e o áudio (headset ou o áudio padrão do Windows). Tudo pode ser mudado; o programa só avisa quando uma escolha pode travar a live.
+3. **Resumo e configuração:** mostra o que vai acontecer e, com a confirmação da pessoa, cria um perfil **novo** no OBS (e, se ela quiser, cenas prontas), sem apagar nem alterar o que já existia.
+4. **Teste de 2 minutos:** lê o resultado no próprio OBS e diz se está tudo certo ou o que ajustar (menos de 1% de perda na renderização, na codificação e na rede).
 
 ## Requisitos mínimos
 
@@ -28,8 +32,8 @@ Feito para quem está começando, inclusive com PC mais simples. Em PCs mais for
 ## Privacidade
 
 - O programa não envia nenhuma informação pessoal nem do computador para lugar nenhum.
-- O único acesso à internet é o **teste de upload**, que envia dados aleatórios ao teste de velocidade da Cloudflare (`speed.cloudflare.com`), só quando a pessoa roda o diagnóstico. Para pular, use `--sem-upload`.
-- As chaves de transmissão (quando a configuração existir) ficam só no computador da pessoa, gravadas na configuração do próprio OBS.
+- O único acesso à internet do programa é o **teste de upload**, que envia dados aleatórios ao teste de velocidade da Cloudflare (`speed.cloudflare.com`), só quando a pessoa clica em "Analisar meu PC".
+- As chaves de transmissão ficam só no computador da pessoa, gravadas na configuração do próprio OBS. As escolhas salvas para a próxima vez nunca guardam as chaves.
 
 ## Para quem quer compilar
 
@@ -37,7 +41,7 @@ Precisa do [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```
 dotnet test LivePronta.slnx
-dotnet run --project src/LivePronta.Prototipo
+dotnet run --project src/LivePronta.App
 ```
 
 ## Aviso
@@ -46,4 +50,6 @@ OBS, OBS Studio e o logotipo do OBS são marcas registradas da Wizards of OBS LL
 
 ## Créditos e licença
 
-Uma ideia do canal **WABEST GAMES**. Código aberto sob a licença indicada no arquivo `LICENSE`.
+Uma ideia do canal **WABEST GAMES** ([YouTube](https://www.youtube.com/@wabestgames_oficial) · [Twitch](https://twitch.tv/wabestgames)). Código aberto sob a licença indicada no arquivo `LICENSE`.
+
+A logo do canal WABEST GAMES (`docs/logo-wabest-games.png`) é marca do canal e **não** está coberta pela licença do código.
