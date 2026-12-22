@@ -95,6 +95,33 @@ if (veredito.Sugestoes.Count > 0)
 }
 Linha();
 
+// ---- Áudio (só leitura: mostra as opções e o que precisaria ajustar, sem mudar nada) ----
+Linha("== Áudio para a live ==");
+var ativos = LeitorAudio.ListarAtivos();
+var opcoes = ClassificadorAudio.Opcoes(ativos, AjustesAudio.IdPadrao(TipoAudio.Saida), AjustesAudio.IdPadrao(TipoAudio.Entrada));
+if (opcoes.Count == 0) Linha("  Nenhum dispositivo de áudio encontrado.");
+foreach (var o in opcoes)
+{
+    Linha($"  - {o.Nome}{(o.AudioDoComputador ? " (alto-falantes e microfone do próprio PC; cuidado com eco)" : "")}");
+    Linha($"      saída: {o.Saida.NomeCompleto}");
+    Linha($"      microfone: {(o.Entrada?.NomeCompleto ?? "nenhum")}");
+    if (o.AudioDoComputador) continue;
+    try
+    {
+        var mud = RegrasAjustes.Mudancas("fone", AjustesAudio.Ler(o.Saida)).ToList();
+        if (o.Entrada is not null) mud.AddRange(RegrasAjustes.Mudancas("microfone", AjustesAudio.Ler(o.Entrada)));
+        Linha(mud.Count == 0 ? "      ajustes: tudo certo (48.000 Hz, sem modo exclusivo, sem \"Escutar\")" : $"      ajustes que a configuração faria: {string.Join("; ", mud)}");
+    }
+    catch (Exception e) { Linha($"      ajustes: não consegui ler ({e.Message})"); }
+}
+Linha();
+
+// ---- Checagens antes da live (só avisos) ----
+Linha("== Checagens antes da live ==");
+foreach (var c in RegrasChecagens.Avaliar(LeitorSituacao.Ler(rede)))
+    Linha($"{c.Gravidade switch { Gravidade.Ok => "[OK]     ", Gravidade.Aviso => "[AVISO]  ", _ => "[IMPEDE] " }} {c.Item}: {c.Mensagem}");
+Linha();
+
 var pasta = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "WABEST Live Pronta", "Relatorios");
 Directory.CreateDirectory(pasta);
 var arquivo = Path.Combine(pasta, $"diagnostico-{DateTime.Now:yyyy-MM-dd-HHmm}.txt");
