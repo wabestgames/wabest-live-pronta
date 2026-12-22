@@ -12,6 +12,7 @@ internal sealed class JanelaPrincipal : Form
         Verde = Color.FromArgb(140, 230, 160), Vermelho = Color.FromArgb(255, 140, 130), Campo = Color.FromArgb(8, 44, 82);
 
     private readonly string? _pastaObsTeste;
+    private readonly bool _semAudioWindows;
     private readonly Label _passos = new();
     private readonly Panel _conteudo = new() { Dock = DockStyle.Fill, Padding = new Padding(24, 12, 24, 12), AutoScroll = true };
     private readonly Button _voltar = Botao("◀  Voltar", false), _proximo = Botao("Próximo  ▶", true);
@@ -23,10 +24,10 @@ internal sealed class JanelaPrincipal : Form
     internal IReadOnlyList<OpcaoAudio> OpcoesAudio = [];
     internal Escolhas Esc = RegrasEscolhas.Carregar(RegrasEscolhas.ArquivoPadrao);
 
-    public JanelaPrincipal(string? pastaObsTeste)
+    public JanelaPrincipal(string? pastaObsTeste, bool semAudioWindows = false)
     {
-        _pastaObsTeste = pastaObsTeste;
-        Text = "WABEST Live Pronta — para OBS" + (pastaObsTeste is null ? "" : "  (modo de teste)");
+        _pastaObsTeste = pastaObsTeste; _semAudioWindows = semAudioWindows || pastaObsTeste is not null;
+        Text = "WABEST Live Pronta — para OBS" + (pastaObsTeste is not null ? "  (modo de teste)" : semAudioWindows ? "  (teste: sem mexer no áudio do Windows)" : "");
         ClientSize = new Size(920, 760); MinimumSize = new Size(820, 600);
         StartPosition = FormStartPosition.CenterScreen; BackColor = Navy; ForeColor = Color.White;
         Font = new Font("Segoe UI", 10f);
@@ -269,7 +270,7 @@ internal sealed class JanelaPrincipal : Form
             $"Um perfil NOVO \"{GeradorPerfilObs.NomePerfil}\" é criado no OBS e passa a ser o perfil ativo. Os seus perfis atuais não são alterados.",
             "Se o perfil do programa já existir, a versão anterior é guardada como cópia.",
             Esc.UsarCenasProntas == true ? $"Uma coleção de cenas NOVA \"{GeradorCenasObs.NomeColecao}\" é criada e passa a ser a ativa. As suas coleções atuais ficam guardadas no OBS (menu Coleção de cenas)." : "As cenas do OBS continuam as mesmas.",
-            audio is { AudioDoComputador: false } ? $"O {audio.Nome} vira o som e o microfone padrão do Windows, com os ajustes de primeira vez (48.000 Hz, sem modo exclusivo, sem \"Escutar\")." : "O som e o microfone padrão do Windows continuam como estão.",
+            _semAudioWindows ? "O áudio do Windows NÃO é alterado (modo de teste); o OBS usa o áudio escolhido." : audio is { AudioDoComputador: false } ? $"O {audio.Nome} vira o som e o microfone padrão do Windows, com os ajustes de primeira vez (48.000 Hz, sem modo exclusivo, sem \"Escutar\")." : "O som e o microfone padrão do Windows continuam como estão.",
         }) lista.Controls.Add(Texto("• " + t, Cinza));
 
         _proximo.Text = "✔  Configurar";
@@ -298,7 +299,7 @@ internal sealed class JanelaPrincipal : Form
             }
             GeradorPerfilObs.Ativar(destino, ativarCenas: cenas);
             log.AppendLine(cenas ? "✔ Perfil e cenas ativados no OBS" : "✔ Perfil ativado no OBS (as suas cenas continuam as mesmas)");
-            if (OpcoesAudio.FirstOrDefault(o => o.Nome == Esc.Audio) is { AudioDoComputador: false } a && _pastaObsTeste is null)
+            if (OpcoesAudio.FirstOrDefault(o => o.Nome == Esc.Audio) is { AudioDoComputador: false } a && !_semAudioWindows)
             {
                 foreach (var m in AjustesAudio.Aplicar(a.Saida, "fone")) log.AppendLine($"✔ {m}");
                 if (a.Entrada is not null) foreach (var m in AjustesAudio.Aplicar(a.Entrada, "microfone")) log.AppendLine($"✔ {m}");
