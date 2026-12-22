@@ -102,7 +102,7 @@ var opcoes = ClassificadorAudio.Opcoes(ativos, AjustesAudio.IdPadrao(TipoAudio.S
 if (opcoes.Count == 0) Linha("  Nenhum dispositivo de áudio encontrado.");
 foreach (var o in opcoes)
 {
-    Linha($"  - {o.Nome}{(o.AudioDoComputador ? " (alto-falantes e microfone do próprio PC; cuidado com eco)" : "")}");
+    Linha($"  - {o.Nome}{(o.AudioDoComputador ? " (saída e microfone padrão do Windows; sem headset, cuidado com eco)" : "")}");
     Linha($"      saída: {o.Saida.NomeCompleto}");
     Linha($"      microfone: {(o.Entrada?.NomeCompleto ?? "nenhum")}");
     if (o.AudioDoComputador) continue;

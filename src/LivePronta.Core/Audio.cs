@@ -22,8 +22,8 @@ public sealed record OpcaoAudio(string Nome, DispositivoAudio Saida, Dispositivo
 /// Regras do Preparar Live, sem os nomes fixos do notebook do canal:
 /// - headset = saída ativa que tem um microfone ativo na MESMA interface (o mesmo aparelho);
 /// - ficam de fora os dispositivos virtuais (Voicemeeter, VB-Audio, Steam), o áudio de monitores (HDMI/DisplayPort)
-///   e o áudio da própria placa-mãe, que vira a opção "Áudio do computador";
-/// - "Áudio do computador" = a saída e a entrada padrão do Windows que não são de um headset, sempre por último.
+///   e o áudio da própria placa-mãe, que vira a opção "Áudio/mic padrão";
+/// - "Áudio/mic padrão" = a saída e a entrada padrão do Windows que não são de um headset, sempre por último.
 /// </summary>
 public static partial class ClassificadorAudio
 {
@@ -44,7 +44,7 @@ public static partial class ClassificadorAudio
         var entradaPc = ativos.FirstOrDefault(d => d.Id == idEntradaPadrao && !dosHeadsets.Contains(d.Id) && !Ignorar(d))
                         ?? ativos.FirstOrDefault(d => d.Tipo == TipoAudio.Entrada && DoComputador(d));
         if (saidaPc is not null)
-            lista.Add(new OpcaoAudio("Áudio do computador", saidaPc, entradaPc, true));
+            lista.Add(new OpcaoAudio("Áudio/mic padrão", saidaPc, entradaPc, true));
         return lista;
     }
 

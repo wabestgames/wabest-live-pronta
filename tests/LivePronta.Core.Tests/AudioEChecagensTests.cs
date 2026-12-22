@@ -23,7 +23,7 @@ public class AudioEChecagensTests
     public void Headset_e_saida_com_microfone_na_mesma_interface_e_o_computador_vem_por_ultimo()
     {
         var o = ClassificadorAudio.Opcoes(Notebook, "{0.0.0.00000000}.rt", "{0.0.1.00000000}.intel");
-        Assert.Equal(["Fuxi-H3", "Áudio do computador"], o.Select(x => x.Nome));
+        Assert.Equal(["Fuxi-H3", "Áudio/mic padrão"], o.Select(x => x.Nome));
         Assert.Equal("{0.0.1.00000000}.fx-e", o[0].Entrada!.Id);
         Assert.True(o[1].AudioDoComputador);
         Assert.Equal("{0.0.1.00000000}.intel", o[1].Entrada!.Id);
@@ -42,7 +42,7 @@ public class AudioEChecagensTests
             E("Microfone", "Steam Streaming Microphone", "st-m"), E("Voicemeeter Out B1", "VB-Audio Voicemeeter VAIO", "vb1"),
         ];
         var o = ClassificadorAudio.Opcoes(reais, null, null);
-        Assert.Equal(["Fuxi-H6", "Áudio do computador"], o.Select(x => x.Nome));
+        Assert.Equal(["Fuxi-H6", "Áudio/mic padrão"], o.Select(x => x.Nome));
         Assert.Equal("{0.0.1.00000000}.intel", o[1].Entrada!.Id);
     }
 
