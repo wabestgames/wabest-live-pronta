@@ -52,8 +52,8 @@ internal sealed class JanelaPrincipal : Form
 
     internal void IrPara(int passo)
     {
-        _passo = Math.Clamp(passo, 0, 2);
-        _passos.Text = string.Join("     ›     ", new[] { "1  Diagnóstico", "2  Escolhas", "3  Resumo" }
+        _passo = Math.Clamp(passo, 0, 3);
+        _passos.Text = string.Join("     ›     ", new[] { "1  Diagnóstico", "2  Escolhas", "3  Resumo", "4  Teste" }
             .Select((t, i) => i == _passo ? $"[ {t} ]" : t));
         _passos.ForeColor = Amarelo;
         _conteudo.Controls.Clear();
@@ -62,14 +62,15 @@ internal sealed class JanelaPrincipal : Form
         {
             case 0: MontarDiagnostico(); break;
             case 1: MontarEscolhas(); break;
-            default: MontarResumo(); break;
+            case 2: MontarResumo(); break;
+            default: MontarTeste(); break;
         }
     }
 
     private void Avancar()
     {
         if (_passo >= 1) RegrasEscolhas.Salvar(Esc, RegrasEscolhas.ArquivoPadrao);
-        if (_passo < 2) IrPara(_passo + 1); else CriarPerfil();
+        if (_passo < 2) IrPara(_passo + 1); else if (_passo == 2) CriarPerfil(); else Close();
     }
 
     // ================= 1) Diagnóstico =================
@@ -304,13 +305,67 @@ internal sealed class JanelaPrincipal : Form
                 AjustesAudio.DefinirPadrao(a.Saida); if (a.Entrada is not null) AjustesAudio.DefinirPadrao(a.Entrada);
                 log.AppendLine($"✔ {a.Nome} como som e microfone padrão do Windows");
             }
-            log.AppendLine().AppendLine("Próximo passo: abrir o OBS e fazer o teste de 2 minutos.");
+            log.AppendLine().AppendLine("Próximo passo: o teste de 2 minutos (a próxima tela explica).");
             MessageBox.Show(this, log.ToString(), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            ConfiguradoEm = DateTime.Now; Relatorio = null;
+            IrPara(3);
         }
         catch (Exception e)
         {
             MessageBox.Show(this, log + Environment.NewLine + "✖ " + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
+    }
+
+    // ================= 4) Teste de 2 minutos =================
+    internal DateTime? ConfiguradoEm;
+    internal RelatorioTeste? Relatorio;
+
+    private void MontarTeste()
+    {
+        var lista = Pilha();
+        lista.Controls.Add(Titulo("Teste de 2 minutos"));
+        foreach (var (n, t) in new[]
+        {
+            ("1", "Abra o OBS. O perfil \"WABEST Live Pronta\" já está ativo."),
+            ("2", "Abra o jogo e deixe a cena do jogo no ar, como numa live de verdade."),
+            ("3", "Clique em Iniciar transmissão. Para não aparecer ao vivo, no YouTube crie antes uma live Privada; ou use Gravar, que testa só o PC (sem a internet)."),
+            ("4", "Espere pelo menos 2 minutos e clique em Parar."),
+            ("5", "Volte aqui e clique em Ver resultado. O OBS pode continuar aberto."),
+        }) lista.Controls.Add(Texto($"{n}.  {t}", Color.White, 10.5f));
+
+        var ver = Botao("▶  Ver resultado", true); ver.Width = 220; ver.Margin = new Padding(0, 12, 0, 8);
+        ver.Click += (_, _) =>
+        {
+            var pastaObs = _pastaObsTeste ?? GeradorPerfilObs.PastaObsPadrao;
+            var log = LeitorLogObs.LogMaisRecente(pastaObs, ConfiguradoEm);
+            Relatorio = RegrasTeste.Avaliar(log is null ? null : LeitorLogObs.UltimaSessao(LeitorLogObs.LerLinhas(log)), Math.Max(0, Esc.Qualidade));
+            IrPara(3);
+        };
+        lista.Controls.Add(ver);
+
+        if (Relatorio is { } r)
+        {
+            var cor = r.Resultado switch { ResultadoTeste.Aprovado => Verde, ResultadoTeste.Reprovado => Vermelho, _ => Amarelo };
+            var titulo = Texto((r.Resultado == ResultadoTeste.Aprovado ? "✔  " : r.Resultado == ResultadoTeste.Reprovado ? "✖  " : "!  ") + r.Titulo, cor, 14f, FontStyle.Bold);
+            titulo.Margin = new Padding(0, 10, 0, 4);
+            lista.Controls.Add(titulo);
+            if (r.Duracao > TimeSpan.Zero)
+                lista.Controls.Add(Texto($"Duração do teste: {(int)r.Duracao.TotalMinutes} min {r.Duracao.Seconds} s  ·  limite: menos de 1% de perda em cada tipo", Cinza, 9.5f));
+            foreach (var l in r.Linhas)
+                lista.Controls.Add(Texto($"{(!l.Medido ? "–" : l.Ok ? "✔" : "✖")}  {l.Tipo}: {l.Explicacao}", !l.Medido ? Cinza : l.Ok ? Verde : Vermelho, 10.5f));
+            if (r.Sugestoes.Count > 0) lista.Controls.Add(Titulo(r.Resultado == ResultadoTeste.Reprovado ? "O que ajustar" : "Observação"));
+            foreach (var s in r.Sugestoes) lista.Controls.Add(Texto("• " + s, Color.White));
+            if (r.QualidadeSugerida is { } q)
+            {
+                var descer = Botao($"Descer para {RegrasEscolhas.Qualidades[q]}", false); descer.Width = 380; descer.Margin = new Padding(0, 12, 0, 0);
+                descer.Click += (_, _) => { Esc.Qualidade = q; Relatorio = null; IrPara(2); };
+                lista.Controls.Add(descer);
+                lista.Controls.Add(Texto("Volta ao resumo com a nova qualidade; clique em Configurar e faça o teste de novo.", Cinza, 9.5f));
+            }
+        }
+        _proximo.Text = "Concluir";
+        _proximo.Enabled = true;
+        _conteudo.Controls.Add(lista);
     }
 
     // ================= peças visuais =================

@@ -47,7 +47,7 @@ public class JanelaPrincipalTests
         bmp.Save(Path.Combine(pasta, nome + ".png"));
     }
 
-    private static Button Proximo(Form f) => f.Controls.OfType<Panel>().SelectMany(p => p.Controls.OfType<Button>()).Single(b => b.Text.Contains('▶') || b.Text.Contains("Configurar"));
+    private static Button Proximo(Form f) => f.Controls.OfType<Panel>().SelectMany(p => p.Controls.OfType<Button>()).Single(b => b.Text.Contains('▶') || b.Text.Contains("Configurar") || b.Text.Contains("Concluir"));
 
     [Fact]
     public void Os_tres_passos_montam_sem_erro_e_o_botao_segue_as_regras() => EmSta(() =>
@@ -68,6 +68,25 @@ public class JanelaPrincipalTests
 
         j.IrPara(2); Application.DoEvents(); Capturar(j, "3-resumo");
         Assert.Contains("Configurar", Proximo(j).Text);
+
+        j.IrPara(3); Application.DoEvents(); Capturar(j, "4-teste-antes");
+        Assert.Contains("Concluir", Proximo(j).Text);
+
+        // live real de 20/12 que travou: reprovado, com botão para descer a qualidade
+        string[] travou =
+        [
+            "18:54:40.971: ==== Streaming Start ===============================================",
+            "19:31:57.079: Output 'adv_stream': Total frames output: 134120",
+            "19:31:57.079: Output 'adv_stream': Total drawn frames: 132113 (134253 attempted)",
+            "19:31:57.079: Output 'adv_stream': Number of lagged frames due to rendering lag/stalls: 2140 (1.6%)",
+            "19:35:26.155: Video stopped, number of skipped frames due to encoding lag: 3727/146793 (2.5%)",
+        ];
+        j.Relatorio = RegrasTeste.Avaliar(LeitorLogObs.UltimaSessao(travou), 3);
+        j.IrPara(3); Application.DoEvents(); Capturar(j, "5-teste-reprovado");
+        var descer = j.Controls.OfType<Panel>().SelectMany(p => p.Controls.OfType<FlowLayoutPanel>()).SelectMany(p => p.Controls.OfType<Button>()).Single(b => b.Text.StartsWith("Descer"));
+        descer.PerformClick(); Application.DoEvents();
+        Assert.Equal(2, j.Esc.Qualidade);
+        Assert.Contains("Configurar", Proximo(j).Text);   // voltou ao resumo
         j.Close();
     });
 }
