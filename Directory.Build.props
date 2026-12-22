@@ -1,0 +1,13 @@
+<Project>
+  <!-- Arquivos de compilação (bin/obj) ficam fora do OneDrive para não sincronizar centenas de temporários. -->
+  <PropertyGroup>
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath>$(LOCALAPPDATA)\WABEST Live Pronta\artifacts</ArtifactsPath>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Company>WABEST GAMES</Company>
+    <Product>WABEST Live Pronta</Product>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+</Project>

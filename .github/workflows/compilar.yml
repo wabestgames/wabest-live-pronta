@@ -1,0 +1,33 @@
+name: Compilar e testar
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compilar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Testes automáticos
+        run: dotnet test LivePronta.slnx -c Release
+
+      - name: Gerar o programa (um único .exe, sem precisar instalar o .NET)
+        run: >
+          dotnet publish src/LivePronta.Prototipo -c Release -r win-x64
+          --self-contained true -p:PublishSingleFile=true -o publicar
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wabest-live-pronta-diagnostico
+          path: publicar/*.exe
