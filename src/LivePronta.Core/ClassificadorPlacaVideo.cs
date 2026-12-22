@@ -14,8 +14,19 @@ public static partial class ClassificadorPlacaVideo
         // Tira (R) e (TM), que o Windows põe no meio dos nomes ("Iris(R) Xe"), e junta espaços repetidos.
         var n = Espacos().Replace(Marcas().Replace(nome.ToUpperInvariant(), " "), " ").Trim();
         var (fabricante, codificador, nivel) = Deduzir(n);
-        return new InfoPlacaVideo(nome.Trim(), versaoDriver, fabricante, codificador, nivel);
+        var av1 = nivel >= NivelCodificador.Minimo && TemAv1(n);
+        return new InfoPlacaVideo(nome.Trim(), versaoDriver, fabricante, codificador, nivel, av1);
     }
+
+    /// <summary>
+    /// Placas que codificam AV1: Intel Arc (inclusive a integrada dos Core Ultra), NVIDIA RTX 40/50,
+    /// AMD RX 7000/9000 e os integrados Radeon 780M/880M/890M. O OBS confirma na versão final.
+    /// </summary>
+    private static bool TemAv1(string n) =>
+        (n.Contains("INTEL") && n.Contains("ARC"))
+        || RtxAv1().IsMatch(n)
+        || (AmdRx().Match(n) is { Success: true } rx && rx.Groups[1].Value.Length == 4 && rx.Groups[1].Value[0] is '7' or '9')
+        || AmdApuAv1().IsMatch(n);
 
     private static (Fabricante, string, NivelCodificador) Deduzir(string n)
     {
@@ -64,4 +75,6 @@ public static partial class ClassificadorPlacaVideo
     [GeneratedRegex(@"\bHD GRAPHICS\s*6\d\d")] private static partial Regex IntelHd6xx();
     [GeneratedRegex(@"\bRX\s*(\d{3,4})")] private static partial Regex AmdRx();
     [GeneratedRegex(@"\b[6-9]\d0M\b")] private static partial Regex AmdApu();
+    [GeneratedRegex(@"\bRTX\s*(A\d+\s*)?[45]0\d0")] private static partial Regex RtxAv1();
+    [GeneratedRegex(@"\b(7[89]0M|8[89]0M)\b")] private static partial Regex AmdApuAv1();
 }

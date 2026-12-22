@@ -16,7 +16,8 @@ public sealed record InfoPlacaVideo(
     string? VersaoDriver,
     Fabricante Fabricante,
     string Codificador,
-    NivelCodificador Nivel);
+    NivelCodificador Nivel,
+    bool CodificaAv1 = false);
 
 public sealed record InfoObs(bool Instalado, Version? Versao, string? Pasta);
 
