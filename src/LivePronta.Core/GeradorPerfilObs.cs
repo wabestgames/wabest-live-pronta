@@ -43,9 +43,10 @@ public static class GeradorPerfilObs
 
     /// <summary>
     /// Torna o perfil do programa o perfil ativo do OBS, gravando [Basic] Profile/ProfileDir no user.ini
-    /// (OBS 31+; no 30 é o global.ini). Guarda uma cópia do arquivo antes. Não mexe em nenhuma outra linha.
+    /// (OBS 31+; no 30 é o global.ini). Com ativarCenas, a coleção de cenas do programa também vira a ativa
+    /// (SceneCollection/SceneCollectionFile). Guarda uma cópia do arquivo antes. Não mexe em nenhuma outra linha.
     /// </summary>
-    public static string Ativar(string pastaObs, DateTime? agora = null)
+    public static string Ativar(string pastaObs, DateTime? agora = null, bool ativarCenas = false)
     {
         var ini = Path.Combine(pastaObs, "user.ini");
         if (!File.Exists(ini)) ini = Path.Combine(pastaObs, "global.ini");
@@ -53,6 +54,11 @@ public static class GeradorPerfilObs
         if (File.Exists(ini)) File.Copy(ini, $"{ini}.antes-wabest-{(agora ?? DateTime.Now):yyyyMMdd-HHmmss}");
         DefinirIni(linhas, "Basic", "Profile", NomePerfil);
         DefinirIni(linhas, "Basic", "ProfileDir", PastaPerfil);
+        if (ativarCenas)
+        {
+            DefinirIni(linhas, "Basic", "SceneCollection", GeradorCenasObs.NomeColecao);
+            DefinirIni(linhas, "Basic", "SceneCollectionFile", Path.GetFileNameWithoutExtension(GeradorCenasObs.ArquivoColecao));
+        }
         File.WriteAllLines(ini, linhas, new UTF8Encoding(true));
         return ini;
     }

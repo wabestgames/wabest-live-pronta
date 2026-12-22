@@ -26,6 +26,8 @@ public sealed class Escolhas
     public int Qualidade { get; set; } = -1;
     /// <summary>Nome da opção de áudio (ex.: "Fuxi-H6" ou "Áudio/mic padrão").</summary>
     public string? Audio { get; set; }
+    /// <summary>Criar e usar as cenas prontas do programa. null = decidir pelo OBS da pessoa (sem cenas próprias → sim).</summary>
+    public bool? UsarCenasProntas { get; set; }
 
     public int QuantasPlataformas => new[] { YouTube, Twitch, Kick, Outra }.Count(x => x);
 
@@ -94,7 +96,7 @@ public static class RegrasEscolhas
 
     // ---------- última escolha (sem chaves) ----------
 
-    private sealed record Salvo(bool YouTube, bool Twitch, bool Kick, bool Outra, string ServidorKick, string NomeOutra, string ServidorOutra, int Qualidade, string? Audio);
+    private sealed record Salvo(bool YouTube, bool Twitch, bool Kick, bool Outra, string ServidorKick, string NomeOutra, string ServidorOutra, int Qualidade, string? Audio, bool? UsarCenasProntas = null);
 
     public static string ArquivoPadrao => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WABEST Live Pronta", "escolhas.json");
@@ -102,7 +104,7 @@ public static class RegrasEscolhas
     public static void Salvar(Escolhas e, string arquivo)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(arquivo)!);
-        var s = new Salvo(e.YouTube, e.Twitch, e.Kick, e.Outra, e.ServidorKick, e.NomeOutra, e.ServidorOutra, e.Qualidade, e.Audio);
+        var s = new Salvo(e.YouTube, e.Twitch, e.Kick, e.Outra, e.ServidorKick, e.NomeOutra, e.ServidorOutra, e.Qualidade, e.Audio, e.UsarCenasProntas);
         File.WriteAllText(arquivo, JsonSerializer.Serialize(s, new JsonSerializerOptions { WriteIndented = true }));
     }
 
@@ -114,7 +116,7 @@ public static class RegrasEscolhas
                 return new Escolhas
                 {
                     YouTube = s.YouTube, Twitch = s.Twitch, Kick = s.Kick, Outra = s.Outra, ServidorKick = s.ServidorKick ?? "",
-                    NomeOutra = s.NomeOutra ?? "", ServidorOutra = s.ServidorOutra ?? "", Qualidade = s.Qualidade, Audio = s.Audio,
+                    NomeOutra = s.NomeOutra ?? "", ServidorOutra = s.ServidorOutra ?? "", Qualidade = s.Qualidade, Audio = s.Audio, UsarCenasProntas = s.UsarCenasProntas,
                 };
         }
         catch (JsonException) { }

@@ -68,7 +68,7 @@ internal sealed class JanelaPrincipal : Form
 
     private void Avancar()
     {
-        if (_passo == 1) RegrasEscolhas.Salvar(Esc, RegrasEscolhas.ArquivoPadrao);
+        if (_passo >= 1) RegrasEscolhas.Salvar(Esc, RegrasEscolhas.ArquivoPadrao);
         if (_passo < 2) IrPara(_passo + 1); else CriarPerfil();
     }
 
@@ -235,6 +235,20 @@ internal sealed class JanelaPrincipal : Form
         var audio = OpcoesAudio.FirstOrDefault(o => o.Nome == Esc.Audio);
         lista.Controls.Add(Texto($"Áudio: {audio?.Nome ?? "não escolhido"}", Color.White, 11f));
 
+        lista.Controls.Add(Titulo("Cenas"));
+        var temProprias = GeradorCenasObs.TemCenasProprias(_pastaObsTeste ?? GeradorPerfilObs.PastaObsPadrao);
+        Esc.UsarCenasProntas ??= !temProprias;
+        var usarCenas = new CheckBox
+        {
+            AutoSize = true, Checked = Esc.UsarCenasProntas == true, Font = new Font("Segoe UI", 11f),
+            Text = $"Criar cenas prontas: {string.Join(", ", GeradorCenasObs.Cenas)}",
+        };
+        usarCenas.CheckedChanged += (_, _) => { Esc.UsarCenasProntas = usarCenas.Checked; IrPara(2); };
+        lista.Controls.Add(usarCenas);
+        lista.Controls.Add(Texto(temProprias
+            ? "Você já tem cenas suas no OBS: deixe desmarcado para continuar com elas (o áudio delas não é alterado). Se marcar, as cenas novas ficam numa coleção separada e as suas continuam guardadas."
+            : "O OBS ainda não tem cenas montadas. As cenas prontas já vêm com o áudio do PC e o microfone escolhidos.", Cinza, 9.5f));
+
         lista.Controls.Add(Titulo("Checagens antes da live"));
         _checagens = Diag is null ? [] : RegrasChecagens.Avaliar(LeitorSituacao.Ler(Diag.Rede));
         foreach (var ch in _checagens)
@@ -253,6 +267,7 @@ internal sealed class JanelaPrincipal : Form
         {
             $"Um perfil NOVO \"{GeradorPerfilObs.NomePerfil}\" é criado no OBS e passa a ser o perfil ativo. Os seus perfis atuais não são alterados.",
             "Se o perfil do programa já existir, a versão anterior é guardada como cópia.",
+            Esc.UsarCenasProntas == true ? $"Uma coleção de cenas NOVA \"{GeradorCenasObs.NomeColecao}\" é criada e passa a ser a ativa. As suas coleções atuais ficam guardadas no OBS (menu Coleção de cenas)." : "As cenas do OBS continuam as mesmas.",
             audio is { AudioDoComputador: false } ? $"O {audio.Nome} vira o som e o microfone padrão do Windows, com os ajustes de primeira vez (48.000 Hz, sem modo exclusivo, sem \"Escutar\")." : "O som e o microfone padrão do Windows continuam como estão.",
         }) lista.Controls.Add(Texto("• " + t, Cinza));
 
@@ -274,8 +289,14 @@ internal sealed class JanelaPrincipal : Form
             if (LeitorSituacao.Ler(Diag!.Rede).ObsAberto) throw new InvalidOperationException("O OBS foi aberto. Feche o OBS (Arquivo > Sair) e clique de novo.");
             var pasta = GeradorPerfilObs.Gerar(_plano, destino);
             log.AppendLine($"✔ Perfil criado: {pasta}");
-            GeradorPerfilObs.Ativar(destino);
-            log.AppendLine("✔ Perfil ativado no OBS");
+            var cenas = Esc.UsarCenasProntas == true;
+            if (cenas)
+            {
+                var arq = GeradorCenasObs.Gerar(destino, _plano.Altura * 16 / 9, _plano.Altura, AudioCenas.De(OpcoesAudio.FirstOrDefault(o => o.Nome == Esc.Audio)));
+                log.AppendLine($"✔ Cenas criadas ({string.Join(", ", GeradorCenasObs.Cenas)}): {arq}");
+            }
+            GeradorPerfilObs.Ativar(destino, ativarCenas: cenas);
+            log.AppendLine(cenas ? "✔ Perfil e cenas ativados no OBS" : "✔ Perfil ativado no OBS (as suas cenas continuam as mesmas)");
             if (OpcoesAudio.FirstOrDefault(o => o.Nome == Esc.Audio) is { AudioDoComputador: false } a && _pastaObsTeste is null)
             {
                 foreach (var m in AjustesAudio.Aplicar(a.Saida, "fone")) log.AppendLine($"✔ {m}");
