@@ -3,6 +3,7 @@ name: Compilar e testar
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -31,3 +32,33 @@ jobs:
         with:
           name: wabest-live-pronta
           path: publicar/*.exe
+
+  # Só quando uma etiqueta vX.Y.Z-... é enviada: cria a versão na página do projeto (download sem login).
+  # Etiquetas com hífen (ex.: v0.1.0-teste1) saem como "pré-lançamento".
+  publicar-versao:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: compilar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: wabest-live-pronta
+          path: publicar
+
+      - name: Nome do arquivo com a versão
+        run: mv "publicar/WABEST Live Pronta.exe" "publicar/WABEST-Live-Pronta-${GITHUB_REF_NAME}.exe"
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: publicar/WABEST-Live-Pronta-*.exe
+          body: |
+            **Versão de teste do WABEST Live Pronta.** Ainda sem assinatura digital: o Windows pode mostrar
+            "O Windows protegeu o computador". No Windows 11 com o Controle Inteligente de Aplicativos ligado, ela não abre.
+
+            O programa cria um perfil NOVO no OBS (os seus perfis não mudam) e pede confirmação antes de qualquer alteração.
+            Feche o OBS antes de configurar. Dúvidas e problemas: aba Issues deste projeto.
+
+            Não é afiliado ao OBS Project. OBS é marca da Wizards of OBS LLC.
