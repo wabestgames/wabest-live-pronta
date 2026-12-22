@@ -1,0 +1,333 @@
+using System.Text;
+using LivePronta.Core;
+
+namespace LivePronta.App;
+
+/// <summary>Três passos: Diagnóstico → Escolhas → Resumo. Nada é alterado no PC antes do botão final e da confirmação.</summary>
+internal sealed class JanelaPrincipal : Form
+{
+    // cores do canal (as mesmas do Preparar Live)
+    internal static readonly Color Navy = Color.FromArgb(3, 28, 53), Azul = Color.FromArgb(11, 61, 117),
+        Amarelo = Color.FromArgb(245, 204, 64), Cinza = Color.FromArgb(190, 205, 225),
+        Verde = Color.FromArgb(140, 230, 160), Vermelho = Color.FromArgb(255, 140, 130), Campo = Color.FromArgb(8, 44, 82);
+
+    private readonly string? _pastaObsTeste;
+    private readonly Label _passos = new();
+    private readonly Panel _conteudo = new() { Dock = DockStyle.Fill, Padding = new Padding(24, 12, 24, 12), AutoScroll = true };
+    private readonly Button _voltar = Botao("◀  Voltar", false), _proximo = Botao("Próximo  ▶", true);
+    private int _passo;
+
+    // dados entre os passos
+    internal Diagnostico? Diag;
+    internal Veredito? Ver;
+    internal IReadOnlyList<OpcaoAudio> OpcoesAudio = [];
+    internal Escolhas Esc = RegrasEscolhas.Carregar(RegrasEscolhas.ArquivoPadrao);
+
+    public JanelaPrincipal(string? pastaObsTeste)
+    {
+        _pastaObsTeste = pastaObsTeste;
+        Text = "WABEST Live Pronta — para OBS" + (pastaObsTeste is null ? "" : "  (modo de teste)");
+        ClientSize = new Size(920, 760); MinimumSize = new Size(820, 600);
+        StartPosition = FormStartPosition.CenterScreen; BackColor = Navy; ForeColor = Color.White;
+        Font = new Font("Segoe UI", 10f);
+
+        var topo = new Panel { Dock = DockStyle.Top, Height = 96, BackColor = Color.FromArgb(1, 14, 28) };
+        topo.Controls.Add(Rotulo("WABEST LIVE PRONTA", 24, 12, 22, FontStyle.Bold, Amarelo));
+        topo.Controls.Add(Rotulo("Seu OBS pronto para live no YouTube, Twitch, Kick e outras  ·  uma ideia do canal WABEST GAMES", 27, 54, 10, FontStyle.Regular, Cinza));
+        var faixa = new Panel { Dock = DockStyle.Top, Height = 3, BackColor = Amarelo };
+        _passos.Dock = DockStyle.Top; _passos.Height = 40; _passos.Padding = new Padding(24, 10, 0, 0);
+        _passos.Font = new Font("Segoe UI", 11f, FontStyle.Bold);
+
+        var rodape = new Panel { Dock = DockStyle.Bottom, Height = 64, BackColor = Color.FromArgb(1, 14, 28) };
+        _voltar.Location = new Point(24, 12); _proximo.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        _proximo.Location = new Point(rodape.Width - 24 - _proximo.Width, 12);
+        rodape.Controls.AddRange([_voltar, _proximo]);
+        rodape.Resize += (_, _) => _proximo.Left = rodape.Width - 24 - _proximo.Width;
+        _voltar.Click += (_, _) => IrPara(_passo - 1);
+        _proximo.Click += (_, _) => Avancar();
+
+        Controls.Add(_conteudo); Controls.Add(_passos); Controls.Add(faixa); Controls.Add(topo); Controls.Add(rodape);
+        IrPara(0);
+    }
+
+    internal void IrPara(int passo)
+    {
+        _passo = Math.Clamp(passo, 0, 2);
+        _passos.Text = string.Join("     ›     ", new[] { "1  Diagnóstico", "2  Escolhas", "3  Resumo" }
+            .Select((t, i) => i == _passo ? $"[ {t} ]" : t));
+        _passos.ForeColor = Amarelo;
+        _conteudo.Controls.Clear();
+        _voltar.Visible = _passo > 0;
+        switch (_passo)
+        {
+            case 0: MontarDiagnostico(); break;
+            case 1: MontarEscolhas(); break;
+            default: MontarResumo(); break;
+        }
+    }
+
+    private void Avancar()
+    {
+        if (_passo == 1) RegrasEscolhas.Salvar(Esc, RegrasEscolhas.ArquivoPadrao);
+        if (_passo < 2) IrPara(_passo + 1); else CriarPerfil();
+    }
+
+    // ================= 1) Diagnóstico =================
+    private void MontarDiagnostico()
+    {
+        var lista = Pilha();
+        lista.Controls.Add(Titulo("O que o seu PC e a sua internet aguentam"));
+        lista.Controls.Add(Texto("O programa lê o computador e mede o upload por cerca de 12 segundos. Nada é alterado. Evite usar a internet durante a medição.", Cinza));
+        var analisar = Botao(Diag is null ? "▶  Analisar meu PC" : "⟳  Analisar de novo", true); analisar.Width = 220;
+        analisar.Margin = new Padding(0, 8, 0, 12);
+        lista.Controls.Add(analisar);
+        analisar.Click += async (_, _) =>
+        {
+            analisar.Enabled = false; _proximo.Enabled = false; analisar.Text = "Analisando…";
+            try { await Analisar(); } catch (Exception e) { MessageBox.Show(this, $"Não consegui analisar: {e.Message}", Text); }
+            IrPara(0);
+        };
+        if (Diag is not null && Ver is not null) MostrarVeredito(lista);
+        _proximo.Text = "Próximo  ▶";
+        _proximo.Enabled = Ver?.AtendeMinimo == true;
+        _conteudo.Controls.Add(lista);
+    }
+
+    private async Task Analisar()
+    {
+        var d = await Task.Run(() => new Diagnostico(LeitorComputador.LerSistema(), LeitorComputador.LerProcessador(), LeitorComputador.LerMemoriaGB(),
+            LeitorComputador.LerPlacasVideo(), LeitorComputador.LerObs(), LeitorComputador.LerRede(), null));
+        double? up = null;
+        try { up = await TesteUpload.MedirMbpsAsync(TimeSpan.FromSeconds(12)); }
+        catch (Exception e) { MessageBox.Show(this, $"Não consegui medir o upload ({e.Message}). Confira a internet e analise de novo.", Text); }
+        Diag = d with { UploadMbps = up };
+        Ver = CalculadoraVeredito.Calcular(Diag);
+        OpcoesAudio = await Task.Run(() => ClassificadorAudio.Opcoes(LeitorAudio.ListarAtivos(), AjustesAudio.IdPadrao(TipoAudio.Saida), AjustesAudio.IdPadrao(TipoAudio.Entrada)));
+        if (Esc.Qualidade < 0) Esc.Qualidade = RegrasEscolhas.Sugerida(Ver, Math.Max(1, Esc.QuantasPlataformas));
+    }
+
+    private void MostrarVeredito(FlowLayoutPanel lista)
+    {
+        foreach (var item in Ver!.Itens)
+        {
+            var (marca, cor) = item.Situacao switch { Situacao.Ok => ("✔", Verde), Situacao.Atencao => ("!", Amarelo), _ => ("✖", Vermelho) };
+            lista.Controls.Add(Texto($"{marca}  {item.Item}: {item.Encontrado}", cor, 10.5f, FontStyle.Bold));
+            if (item.Situacao != Situacao.Ok || item.Observacao is not null)
+                lista.Controls.Add(Texto($"      mínimo: {item.Minimo}{(item.Observacao is null ? "" : "  ·  " + item.Observacao)}", Cinza, 9.5f));
+        }
+        var resumo = Texto(Ver.Resumo, Ver.AtendeMinimo ? Amarelo : Vermelho, 12f, FontStyle.Bold);
+        resumo.Margin = new Padding(0, 14, 0, 4);
+        lista.Controls.Add(resumo);
+        foreach (var s in Ver.Sugestoes)
+            lista.Controls.Add(Texto(s.DentroDoRecomendado ? $"   {s.Plataformas} plataforma(s): {s.Qualidade}" : $"   {s.Plataformas} plataforma(s): acima do recomendado (risco de travar)", Cinza));
+    }
+
+    // ================= 2) Escolhas =================
+    private void MontarEscolhas()
+    {
+        var lista = Pilha();
+        lista.Controls.Add(Titulo("Onde vai ser a live?"));
+        lista.Controls.Add(Texto("Marque as plataformas e cole a chave de transmissão de cada uma (fica só no seu PC, dentro do OBS).", Cinza));
+
+        var mensagens = Texto("", Amarelo, 9.5f);
+        void Atualizar()
+        {
+            var (pode, msgs) = RegrasEscolhas.Validar(Esc, Ver, Diag?.UploadMbps);
+            mensagens.Text = string.Join(Environment.NewLine, msgs.Select(m => "• " + m));
+            _proximo.Enabled = pode && Esc.Audio is not null;
+        }
+
+        lista.Controls.Add(LinhaPlataforma("YouTube", () => Esc.YouTube, v => Esc.YouTube = v, () => Esc.ChaveYouTube, v => Esc.ChaveYouTube = v, null, Atualizar));
+        lista.Controls.Add(LinhaPlataforma("Twitch", () => Esc.Twitch, v => Esc.Twitch = v, () => Esc.ChaveTwitch, v => Esc.ChaveTwitch = v, null, Atualizar));
+        lista.Controls.Add(LinhaPlataforma("Kick", () => Esc.Kick, v => Esc.Kick = v, () => Esc.ChaveKick, v => Esc.ChaveKick = v,
+            ("Servidor (URL do painel da Kick)", () => Esc.ServidorKick, v => Esc.ServidorKick = v), Atualizar));
+        lista.Controls.Add(LinhaPlataforma("Outra", () => Esc.Outra, v => Esc.Outra = v, () => Esc.ChaveOutra, v => Esc.ChaveOutra = v,
+            ("Servidor (rtmp:// ou rtmps://)", () => Esc.ServidorOutra, v => Esc.ServidorOutra = v), Atualizar,
+            ("Nome (ex.: Starvios)", () => Esc.NomeOutra, v => Esc.NomeOutra = v)));
+
+        lista.Controls.Add(Titulo("Qualidade"));
+        var combo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 360, BackColor = Campo, ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
+        var sugerida = Ver is null ? -1 : RegrasEscolhas.Sugerida(Ver, Math.Max(1, Esc.QuantasPlataformas));
+        for (var i = 0; i < RegrasEscolhas.Qualidades.Count; i++)
+            combo.Items.Add(RegrasEscolhas.Qualidades[i] + (i == sugerida ? "   (sugerida)" : ""));
+        combo.SelectedIndex = Math.Clamp(Esc.Qualidade < 0 ? Math.Max(0, sugerida) : Esc.Qualidade, 0, combo.Items.Count - 1);
+        Esc.Qualidade = combo.SelectedIndex;
+        combo.SelectedIndexChanged += (_, _) => { Esc.Qualidade = combo.SelectedIndex; Atualizar(); };
+        lista.Controls.Add(combo);
+
+        lista.Controls.Add(Titulo("Áudio da live"));
+        if (OpcoesAudio.Count == 0) lista.Controls.Add(Texto("Nenhum áudio encontrado. Ligue o headset e analise de novo.", Amarelo));
+        if (OpcoesAudio.All(o => o.Nome != Esc.Audio)) Esc.Audio = OpcoesAudio.FirstOrDefault()?.Nome;
+        foreach (var o in OpcoesAudio)
+        {
+            var r = new RadioButton
+            {
+                AutoSize = true, Checked = o.Nome == Esc.Audio, ForeColor = o.AudioDoComputador ? Cinza : Color.White, Font = new Font("Segoe UI", 11f),
+                Text = o.AudioDoComputador ? $"{o.Nome}   (saída e microfone padrão do Windows; sem headset, cuidado com eco)"
+                     : o.Nome + (o.TemMicrofone ? "" : "   (sem microfone próprio)"),
+            };
+            r.CheckedChanged += (_, _) => { if (r.Checked) { Esc.Audio = o.Nome; Atualizar(); } };
+            lista.Controls.Add(r);
+        }
+
+        mensagens.Margin = new Padding(0, 16, 0, 0);
+        lista.Controls.Add(mensagens);
+        _proximo.Text = "Próximo  ▶";
+        Atualizar();
+        _conteudo.Controls.Add(lista);
+    }
+
+    private static Control LinhaPlataforma(string nome, Func<bool> marcado, Action<bool> marcar, Func<string> chave, Action<string> definirChave,
+        (string Rotulo, Func<string> Ler, Action<string> Gravar)? servidor, Action mudou, (string Rotulo, Func<string> Ler, Action<string> Gravar)? apelido = null)
+    {
+        var p = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, Margin = new Padding(0, 6, 0, 2), MaximumSize = new Size(840, 0) };
+        var chk = new CheckBox { Text = nome == "Outra" ? "Outra plataforma" : nome, AutoSize = false, Width = 160, Height = 30, Checked = marcado(), Font = new Font("Segoe UI", 11.5f, FontStyle.Bold) };
+        var txt = Campo_("Chave de transmissão", chave(), 300, senha: true);
+        var ver = new CheckBox { Text = "mostrar", AutoSize = true, ForeColor = Cinza, Margin = new Padding(6, 6, 0, 0) };
+        ver.CheckedChanged += (_, _) => txt.UseSystemPasswordChar = !ver.Checked;
+        txt.TextChanged += (_, _) => { definirChave(txt.Text); mudou(); };
+        p.Controls.AddRange([chk, txt, ver]);
+
+        // nome e servidor (quando existem): cada um na sua linha, alinhados com o campo da chave,
+        // e só aparecem com a plataforma marcada
+        var linhas = new List<Control>();
+        Control anterior = ver;
+        foreach (var (x, ehServidor) in new[] { (apelido, false), (servidor, true) })
+        {
+            if (x is not { } c) continue;
+            var t = Campo_(c.Rotulo, c.Ler(), ehServidor ? 470 : 300);
+            p.SetFlowBreak(anterior, true);
+            t.Margin = new Padding(163, 4, 3, 0);
+            t.TextChanged += (_, _) => { c.Gravar(t.Text); mudou(); };
+            p.Controls.Add(t); linhas.Add(t); anterior = t;
+        }
+        void Habilitar()
+        {
+            txt.Enabled = ver.Enabled = chk.Checked;
+            foreach (var c in linhas) c.Visible = chk.Checked;
+        }
+        chk.CheckedChanged += (_, _) => { marcar(chk.Checked); Habilitar(); mudou(); };
+        Habilitar();
+        return p;
+    }
+
+    // ================= 3) Resumo =================
+    private PlanoLive? _plano;
+    private IReadOnlyList<Checagem> _checagens = [];
+
+    private void MontarResumo()
+    {
+        var lista = Pilha();
+        lista.Controls.Add(Titulo("Resumo antes de configurar"));
+        try
+        {
+            var placa = Diag?.MelhorPlaca;
+            _plano = PlanejadorLive.Planejar(Esc.Destinos(), RegrasEscolhas.Qualidades[Esc.Qualidade], placa, Ver?.PcForte == true, Diag?.UploadMbps, Diag?.Obs.Versao);
+        }
+        catch (Exception e) { lista.Controls.Add(Texto(e.Message, Vermelho)); _conteudo.Controls.Add(lista); _proximo.Enabled = false; return; }
+
+        var p = _plano;
+        lista.Controls.Add(Texto($"Saída principal do OBS: {p.Principal.NomeExibido}", Color.White, 11f, FontStyle.Bold));
+        if (p.Adicionais.Count > 0) lista.Controls.Add(Texto($"Junto, pelo plugin Multiple RTMP: {string.Join(", ", p.Adicionais.Select(a => a.NomeExibido))}", Color.White, 11f));
+        lista.Controls.Add(Texto($"Vídeo: {p.Altura}p {p.Qps} qps  ·  {(p.CodificacaoPrincipal.Av1 ? "AV1" : "H.264")} {p.CodificacaoPrincipal.Kbps:N0} kbps"
+            + (p.CodificacaoCompartilhada is { } c ? $"  ·  outras plataformas em H.264 {c.Kbps:N0} kbps" : ""), Cinza));
+        lista.Controls.Add(Texto($"O vídeo é codificado {(p.Codificacoes == 1 ? "uma vez só e vai igual para todas" : "duas vezes: AV1 para o YouTube e H.264 para as outras")}.", Cinza));
+        var audio = OpcoesAudio.FirstOrDefault(o => o.Nome == Esc.Audio);
+        lista.Controls.Add(Texto($"Áudio: {audio?.Nome ?? "não escolhido"}", Color.White, 11f));
+
+        lista.Controls.Add(Titulo("Checagens antes da live"));
+        _checagens = Diag is null ? [] : RegrasChecagens.Avaliar(LeitorSituacao.Ler(Diag.Rede));
+        foreach (var ch in _checagens)
+            lista.Controls.Add(Texto($"{(ch.Gravidade == Gravidade.Ok ? "✔" : ch.Gravidade == Gravidade.Aviso ? "!" : "✖")}  {ch.Mensagem}",
+                ch.Gravidade switch { Gravidade.Ok => Verde, Gravidade.Aviso => Amarelo, _ => Vermelho }));
+
+        var avisos = p.Avisos.ToList();
+        if (avisos.Count > 0)
+        {
+            lista.Controls.Add(Titulo("Atenção"));
+            foreach (var a in avisos) lista.Controls.Add(Texto("• " + a, Amarelo));
+        }
+
+        lista.Controls.Add(Titulo("O que vai acontecer ao clicar em Configurar"));
+        foreach (var t in new[]
+        {
+            $"Um perfil NOVO \"{GeradorPerfilObs.NomePerfil}\" é criado no OBS e passa a ser o perfil ativo. Os seus perfis atuais não são alterados.",
+            "Se o perfil do programa já existir, a versão anterior é guardada como cópia.",
+            audio is { AudioDoComputador: false } ? $"O {audio.Nome} vira o som e o microfone padrão do Windows, com os ajustes de primeira vez (48.000 Hz, sem modo exclusivo, sem \"Escutar\")." : "O som e o microfone padrão do Windows continuam como estão.",
+        }) lista.Controls.Add(Texto("• " + t, Cinza));
+
+        _proximo.Text = "✔  Configurar";
+        _proximo.Enabled = _checagens.All(x => x.Gravidade != Gravidade.Impede);
+        _conteudo.Controls.Add(lista);
+    }
+
+    private void CriarPerfil()
+    {
+        if (_plano is null) return;
+        var destino = _pastaObsTeste ?? GeradorPerfilObs.PastaObsPadrao;
+        if (MessageBox.Show(this, $"Criar o perfil \"{GeradorPerfilObs.NomePerfil}\" no OBS{(_pastaObsTeste is null ? "" : $" (MODO DE TESTE: {destino})")} e ajustar o áudio escolhido?",
+                Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+
+        var log = new StringBuilder();
+        try
+        {
+            if (LeitorSituacao.Ler(Diag!.Rede).ObsAberto) throw new InvalidOperationException("O OBS foi aberto. Feche o OBS (Arquivo > Sair) e clique de novo.");
+            var pasta = GeradorPerfilObs.Gerar(_plano, destino);
+            log.AppendLine($"✔ Perfil criado: {pasta}");
+            GeradorPerfilObs.Ativar(destino);
+            log.AppendLine("✔ Perfil ativado no OBS");
+            if (OpcoesAudio.FirstOrDefault(o => o.Nome == Esc.Audio) is { AudioDoComputador: false } a && _pastaObsTeste is null)
+            {
+                foreach (var m in AjustesAudio.Aplicar(a.Saida, "fone")) log.AppendLine($"✔ {m}");
+                if (a.Entrada is not null) foreach (var m in AjustesAudio.Aplicar(a.Entrada, "microfone")) log.AppendLine($"✔ {m}");
+                AjustesAudio.DefinirPadrao(a.Saida); if (a.Entrada is not null) AjustesAudio.DefinirPadrao(a.Entrada);
+                log.AppendLine($"✔ {a.Nome} como som e microfone padrão do Windows");
+            }
+            log.AppendLine().AppendLine("Próximo passo: abrir o OBS e fazer o teste de 2 minutos.");
+            MessageBox.Show(this, log.ToString(), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception e)
+        {
+            MessageBox.Show(this, log + Environment.NewLine + "✖ " + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    // ================= peças visuais =================
+    private FlowLayoutPanel Pilha() => new()
+    {
+        FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, Dock = DockStyle.Top,
+        MaximumSize = new Size(Math.Max(600, _conteudo.ClientSize.Width - 50), 0),
+    };
+
+    private static Label Rotulo(string t, int x, int y, float tam, FontStyle s, Color cor) =>
+        new() { Text = t, AutoSize = true, Location = new Point(x, y), ForeColor = cor, BackColor = Color.Transparent, Font = new Font("Segoe UI", tam, s) };
+
+    private static Label Titulo(string t) => new()
+    {
+        Text = t, AutoSize = true, ForeColor = Color.White, Font = new Font("Segoe UI", 13f, FontStyle.Bold), Margin = new Padding(0, 14, 0, 4),
+    };
+
+    private static Label Texto(string t, Color cor, float tam = 10f, FontStyle s = FontStyle.Regular) => new()
+    {
+        Text = t, AutoSize = true, ForeColor = cor, Font = new Font("Segoe UI", tam, s), MaximumSize = new Size(840, 0), Margin = new Padding(0, 2, 0, 2),
+    };
+
+    private static TextBox Campo_(string dica, string valor, int largura, bool senha = false) => new()
+    {
+        PlaceholderText = dica, Text = valor, Width = largura, UseSystemPasswordChar = senha, BackColor = Campo, ForeColor = Color.White,
+        BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(3, 4, 3, 0), Font = new Font("Segoe UI", 10.5f),
+    };
+
+    private static Button Botao(string t, bool principal)
+    {
+        var b = new Button
+        {
+            Text = t, Size = new Size(190, 40), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand,
+            BackColor = principal ? Amarelo : Azul, ForeColor = principal ? Navy : Color.White,
+            Font = new Font("Segoe UI", 11f, principal ? FontStyle.Bold : FontStyle.Regular),
+        };
+        b.FlatAppearance.BorderColor = Amarelo; b.FlatAppearance.BorderSize = principal ? 0 : 1;
+        b.EnabledChanged += (_, _) => b.BackColor = b.Enabled ? (principal ? Amarelo : Azul) : Color.FromArgb(70, 85, 105);
+        return b;
+    }
+}

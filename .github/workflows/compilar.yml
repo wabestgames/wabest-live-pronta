@@ -22,12 +22,12 @@ jobs:
       - name: Testes automáticos
         run: dotnet test LivePronta.slnx -c Release
 
-      - name: Gerar o programa (um único .exe, sem precisar instalar o .NET)
-        run: >
-          dotnet publish src/LivePronta.Prototipo -c Release -r win-x64
-          --self-contained true -p:PublishSingleFile=true -o publicar
+      - name: Gerar o aplicativo e o diagnóstico (um .exe cada, sem precisar instalar o .NET)
+        run: |
+          dotnet publish src/LivePronta.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publicar
+          dotnet publish src/LivePronta.Prototipo -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publicar
 
       - uses: actions/upload-artifact@v4
         with:
-          name: wabest-live-pronta-diagnostico
+          name: wabest-live-pronta
           path: publicar/*.exe

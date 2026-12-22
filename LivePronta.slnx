@@ -1,9 +1,11 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/LivePronta.App/LivePronta.App.csproj" />
     <Project Path="src/LivePronta.Core/LivePronta.Core.csproj" />
     <Project Path="src/LivePronta.Prototipo/LivePronta.Prototipo.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/LivePronta.App.Tests/LivePronta.App.Tests.csproj" />
     <Project Path="tests/LivePronta.Core.Tests/LivePronta.Core.Tests.csproj" />
   </Folder>
 </Solution>
