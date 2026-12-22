@@ -66,6 +66,9 @@ public class JanelaPrincipalTests
         Assert.False(Proximo(j).Enabled);                    // falta chave: não segue
         j.Esc.ChaveTwitch = "tw";
 
+        j.TemPlugin = _ => false;
+        j.IrPara(2); Application.DoEvents(); Capturar(j, "3-resumo-sem-plugin");
+        j.TemPlugin = _ => true;
         j.IrPara(2); Application.DoEvents(); Capturar(j, "3-resumo");
         Assert.Contains("Configurar", Proximo(j).Text);
 

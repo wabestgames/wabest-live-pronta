@@ -77,6 +77,18 @@ public static partial class LeitorComputador
         return new InfoObs(false, null, null);
     }
 
+    /// <summary>Página oficial do plugin que manda a live para mais de uma plataforma.</summary>
+    public const string PaginaPluginMultiRtmp = "https://github.com/sorayuki/obs-multi-rtmp/releases/latest";
+
+    /// <summary>O plugin obs-multi-rtmp está instalado? Sem ele, o OBS ignora as plataformas adicionais sem avisar.</summary>
+    public static bool TemPluginMultiRtmp(string? pastaObs, string? programData = null)
+    {
+        programData ??= Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+        var lugares = new List<string> { Path.Combine(programData, "obs-studio", "plugins", "obs-multi-rtmp", "bin", "64bit", "obs-multi-rtmp.dll") };
+        if (pastaObs is not null) lugares.Add(Path.Combine(pastaObs, "obs-plugins", "64bit", "obs-multi-rtmp.dll"));
+        return lugares.Any(File.Exists);
+    }
+
     public static InfoRede LerRede()
     {
         var ativos = NetworkInterface.GetAllNetworkInterfaces()

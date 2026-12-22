@@ -77,6 +77,43 @@ public class TesteLiveTests
         Assert.Equal(ResultadoTeste.Aprovado, RegrasTeste.Avaliar(LeitorLogObs.UltimaSessao([.. Live2012, .. Teste(2, 0, 10, 7200)]), 3).Resultado);
     }
 
+    // com zero perda o OBS não escreve NENHUMA linha de perda, nem o "Video stopped" (caso do 1º testador, 22/12)
+    private static string[] Perfeito(params string[] extras) =>
+    [
+        "11:40:00.000: ==== Streaming Start ===============================================",
+        "11:42:30.000: Output 'adv_stream': Total frames output: 4500",
+        "11:42:30.000: Output 'adv_stream': Total drawn frames: 4500",
+        .. extras,
+        "11:42:30.100: ==== Streaming Stop ================================================",
+    ];
+
+    [Fact]
+    public void Teste_perfeito_e_encontrado_e_aprovado()
+    {
+        var r = RegrasTeste.Avaliar(LeitorLogObs.UltimaSessao(Perfeito()), 2);
+        Assert.Equal(ResultadoTeste.Aprovado, r.Resultado);
+        Assert.Equal(new TimeSpan(0, 0, 2, 30, 100), r.Duracao);
+    }
+
+    [Fact]
+    public void Plataforma_adicional_que_nao_recebeu_nada_reprova_sem_descer_a_qualidade()
+    {
+        var r = RegrasTeste.Avaliar(LeitorLogObs.UltimaSessao(Perfeito()), 2, plataformasAdicionais: 1);
+        Assert.Equal(ResultadoTeste.Reprovado, r.Resultado);
+        Assert.Null(r.QualidadeSugerida);
+        Assert.Contains(r.Sugestoes, x => x.Contains("Só 1 de 2"));
+
+        var ok = LeitorLogObs.UltimaSessao(Perfeito("11:42:30.050: Output 'multi-output': Total frames output: 4500"));
+        Assert.Equal(ResultadoTeste.Aprovado, RegrasTeste.Avaliar(ok, 2, plataformasAdicionais: 1).Resultado);
+    }
+
+    [Fact]
+    public void Transmissao_parada_com_gravacao_rodando_pede_para_parar_tudo()
+    {
+        var s = LeitorLogObs.UltimaSessao(["11:39:59.000: ==== Recording Start ====", .. Perfeito()]);
+        Assert.Contains("ainda não terminou", RegrasTeste.Avaliar(s, 2).Titulo);
+    }
+
     [Fact]
     public void Gravacao_testa_so_o_PC()
     {

@@ -3,7 +3,11 @@ using System.Text.RegularExpressions;
 
 namespace LivePronta.Core;
 
-/// <summary>Uma sessão do OBS: do primeiro "Start" até o "Video stopped" (quando todas as saídas param).</summary>
+/// <summary>
+/// Uma sessão do OBS: do primeiro "Start" até a transmissão E a gravação pararem.
+/// As linhas de perda ("Video stopped… skipped", "lagged", "dropped") só existem no log quando a perda é maior que zero:
+/// num teste perfeito nenhuma delas aparece, então o fim da sessão vem dos marcos "Stop".
+/// </summary>
 public sealed class SessaoObs
 {
     public bool Transmitiu { get; internal set; }
@@ -18,6 +22,10 @@ public sealed class SessaoObs
     public long Codificacao, CodificacaoTotal;
     /// <summary>Pior saída de rede: quadros perdidos / total enviado. Sem linha de perda = 0.</summary>
     public long Rede, RedeTotal;
+    /// <summary>Quantas saídas do plugin Multiple RTMP enviaram vídeo de verdade nesta sessão.</summary>
+    public int SaidasAdicionais { get; internal set; }
+
+    internal bool TransmitindoAgora, GravandoAgora;
 
     public TimeSpan Duracao => Inicio is { } i && Fim is { } f ? (f >= i ? f - i : f + TimeSpan.FromDays(1) - i) : TimeSpan.Zero;
     public static double Pct(long n, long t) => t <= 0 ? 0 : 100.0 * n / t;
@@ -29,11 +37,14 @@ public static partial class LeitorLogObs
 {
     [GeneratedRegex(@"^(\d\d):(\d\d):(\d\d)\.(\d{3}): (.*)$")] private static partial Regex Linha();
     [GeneratedRegex(@"^==== (Streaming|Recording) (Start|Stop) =")] private static partial Regex Marco();
-    [GeneratedRegex(@"^Output '(.+)': Total frames output: (\d+)")] private static partial Regex Total();
+    [GeneratedRegex(@"^Output '(.+)': Total frames output: (\d+)(?: \((\d+) attempted\))?")] private static partial Regex Total();
     [GeneratedRegex(@"^Output '(.+)': Total drawn frames: \d+ \((\d+) attempted\)")] private static partial Regex Tentados();
     [GeneratedRegex(@"^Output '(.+)': Number of lagged frames due to rendering lag/stalls: (\d+)")] private static partial Regex Atrasados();
     [GeneratedRegex(@"^Output '(.+)': Number of dropped frames due to insufficient bandwidth/connection stalls: (\d+)")] private static partial Regex Perdidos();
     [GeneratedRegex(@"^Video stopped, number of skipped frames due to encoding lag: (\d+)/(\d+)")] private static partial Regex Pulados();
+
+    /// <summary>Nome que o plugin obs-multi-rtmp dá às saídas dele no log.</summary>
+    public const string SaidaDoPlugin = "multi-output";
 
     public static string PastaLogs(string pastaObs) => Path.Combine(pastaObs, "logs");
 
@@ -74,15 +85,24 @@ public static partial class LeitorLogObs
                 if (mk.Groups[2].Value == "Start")
                 {
                     if (s is null || s.Encerrada) { s = new SessaoObs { Inicio = hora }; lista.Add(s); tentados.Clear(); totais.Clear(); }
-                    if (mk.Groups[1].Value == "Streaming") s.Transmitiu = true; else s.Gravou = true;
+                    if (mk.Groups[1].Value == "Streaming") s.Transmitiu = s.TransmitindoAgora = true; else s.Gravou = s.GravandoAgora = true;
                 }
-                else if (s is not null && !s.Encerrada) s.Fim = hora;
+                else if (s is not null)
+                {
+                    if (mk.Groups[1].Value == "Streaming") s.TransmitindoAgora = false; else s.GravandoAgora = false;
+                    if (!s.Encerrada) s.Fim = hora;
+                    if (!s.TransmitindoAgora && !s.GravandoAgora) s.Encerrada = true;
+                }
                 continue;
             }
             if (s is null) continue;
 
             if (Tentados().Match(t) is { Success: true } a) tentados[a.Groups[1].Value] = long.Parse(a.Groups[2].Value);
-            else if (Total().Match(t) is { Success: true } b) totais[b.Groups[1].Value] = long.Parse(b.Groups[2].Value);
+            else if (Total().Match(t) is { Success: true } b) {
+                var enviados = long.Parse(b.Groups[2].Value);
+                totais[b.Groups[1].Value] = b.Groups[3].Success ? long.Parse(b.Groups[3].Value) : enviados;
+                if (b.Groups[1].Value == SaidaDoPlugin && enviados > 0) s.SaidasAdicionais++;
+            }
             else if (Atrasados().Match(t) is { Success: true } c)
             {
                 var n = long.Parse(c.Groups[2].Value);
@@ -106,8 +126,8 @@ public static partial class LeitorLogObs
         return lista;
     }
 
-    /// <summary>A última sessão encerrada do log (o teste que a pessoa acabou de fazer).</summary>
-    public static SessaoObs? UltimaSessao(IEnumerable<string> linhas) => Sessoes(linhas).LastOrDefault(x => x.Encerrada);
+    /// <summary>A última sessão do log (o teste que a pessoa acabou de fazer). Pode ainda estar em andamento.</summary>
+    public static SessaoObs? UltimaSessao(IEnumerable<string> linhas) => Sessoes(linhas).LastOrDefault();
 }
 
 public enum ResultadoTeste { Aprovado, Reprovado, Inconclusivo }
@@ -123,11 +143,14 @@ public static class RegrasTeste
     public const double LimitePorcento = 1.0;
     public static readonly TimeSpan DuracaoMinima = TimeSpan.FromSeconds(100);
 
-    public static RelatorioTeste Avaliar(SessaoObs? s, int qualidadeAtual)
+    public static RelatorioTeste Avaliar(SessaoObs? s, int qualidadeAtual, int plataformasAdicionais = 0)
     {
         if (s is null)
             return new(ResultadoTeste.Inconclusivo, "Nenhum teste encontrado no log do OBS", TimeSpan.Zero, [],
                 ["Abra o OBS, clique em Iniciar transmissão (ou Gravar), espere 2 minutos e clique em Parar. Depois volte aqui."], null);
+        if (!s.Encerrada)
+            return new(ResultadoTeste.Inconclusivo, "O teste ainda não terminou", TimeSpan.Zero, [],
+                ["O OBS ainda está transmitindo ou gravando. Pare a transmissão e também a gravação no OBS e clique em Ver resultado de novo."], null);
 
         var pt = Formato.PtBr;
         string P(double v) => v.ToString("0.0", pt) + "%";
@@ -165,6 +188,10 @@ public static class RegrasTeste
             sug.Add(nomeMenor is null
                 ? "Rede: a internet não deu conta. Use cabo de rede, transmita em menos plataformas e pause downloads e sincronizações."
                 : $"Rede: a internet não deu conta. Use cabo de rede ou menos plataformas, ou desça para {nomeMenor} e teste de novo.");
+
+        // o plugin ausente ou uma chave errada não aparecem como perda de quadros: a plataforma simplesmente não recebe nada
+        if (s.Transmitiu && s.SaidasAdicionais < plataformasAdicionais)
+            sug.Add($"Só {1 + s.SaidasAdicionais} de {1 + plataformasAdicionais} plataformas receberam a live. Confira se o plugin Multiple RTMP está instalado (no OBS, menu Painéis) e se a chave da outra plataforma está certa.");
 
         if (sug.Count == 0)
         {

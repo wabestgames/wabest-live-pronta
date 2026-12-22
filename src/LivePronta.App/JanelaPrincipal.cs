@@ -90,6 +90,7 @@ internal sealed class JanelaPrincipal : Form
             IrPara(0);
         };
         if (Diag is not null && Ver is not null) MostrarVeredito(lista);
+        MostrarVoltarPerfil(lista);
         _proximo.Text = "Próximo  ▶";
         _proximo.Enabled = Ver?.AtendeMinimo == true;
         _conteudo.Controls.Add(lista);
@@ -183,7 +184,7 @@ internal sealed class JanelaPrincipal : Form
         (string Rotulo, Func<string> Ler, Action<string> Gravar)? servidor, Action mudou, (string Rotulo, Func<string> Ler, Action<string> Gravar)? apelido = null)
     {
         var p = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, Margin = new Padding(0, 6, 0, 2), MaximumSize = new Size(840, 0) };
-        var chk = new CheckBox { Text = nome == "Outra" ? "Outra plataforma" : nome, AutoSize = false, Width = 160, Height = 30, Checked = marcado(), Font = new Font("Segoe UI", 11.5f, FontStyle.Bold) };
+        var chk = new CheckBox { Text = nome == "Outra" ? "Outra plataforma" : nome, AutoSize = false, Width = 185, Height = 30, Checked = marcado(), Font = new Font("Segoe UI", 11.5f, FontStyle.Bold) };
         var txt = Campo_("Chave de transmissão", chave(), 300, senha: true);
         var ver = new CheckBox { Text = "mostrar", AutoSize = true, ForeColor = Cinza, Margin = new Padding(6, 6, 0, 0) };
         ver.CheckedChanged += (_, _) => txt.UseSystemPasswordChar = !ver.Checked;
@@ -199,13 +200,13 @@ internal sealed class JanelaPrincipal : Form
             if (x is not { } c) continue;
             var t = Campo_(c.Rotulo, c.Ler(), ehServidor ? 470 : 300);
             p.SetFlowBreak(anterior, true);
-            t.Margin = new Padding(163, 4, 3, 0);
+            t.Margin = new Padding(194, 4, 3, 0);
             t.TextChanged += (_, _) => { c.Gravar(t.Text); mudou(); };
             p.Controls.Add(t); linhas.Add(t); anterior = t;
         }
         void Habilitar()
         {
-            txt.Enabled = ver.Enabled = chk.Checked;
+            txt.Enabled = ver.Visible = chk.Checked;
             foreach (var c in linhas) c.Visible = chk.Checked;
         }
         chk.CheckedChanged += (_, _) => { marcar(chk.Checked); Habilitar(); mudou(); };
@@ -216,6 +217,10 @@ internal sealed class JanelaPrincipal : Form
     // ================= 3) Resumo =================
     private PlanoLive? _plano;
     private IReadOnlyList<Checagem> _checagens = [];
+
+    /// <summary>Trocável nos testes.</summary>
+    internal Func<string?, bool> TemPlugin = pasta => LeitorComputador.TemPluginMultiRtmp(pasta);
+    private bool _faltaPlugin;
 
     private void MontarResumo()
     {
@@ -231,6 +236,19 @@ internal sealed class JanelaPrincipal : Form
         var p = _plano;
         lista.Controls.Add(Texto($"Saída principal do OBS: {p.Principal.NomeExibido}", Color.White, 11f, FontStyle.Bold));
         if (p.Adicionais.Count > 0) lista.Controls.Add(Texto($"Junto, pelo plugin Multiple RTMP: {string.Join(", ", p.Adicionais.Select(a => a.NomeExibido))}", Color.White, 11f));
+        _faltaPlugin = p.Adicionais.Count > 0 && !TemPlugin(Diag?.Obs.Pasta);
+        if (_faltaPlugin)
+        {
+            lista.Controls.Add(Texto($"✖  Falta instalar o plugin Multiple RTMP. Sem ele, a live vai só para {p.Principal.NomeExibido}.", Vermelho, 11f, FontStyle.Bold));
+            lista.Controls.Add(Texto("Baixe o instalador para Windows na página oficial do plugin, instale com o OBS fechado e clique em Verificar de novo. Use a versão mais nova do OBS: o plugin acompanha as versões recentes.", Color.White));
+            var baixar = Botao("Abrir a página do plugin", false); baixar.Width = 240;
+            baixar.Click += (_, _) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(LeitorComputador.PaginaPluginMultiRtmp) { UseShellExecute = true });
+            var denovo = Botao("Verificar de novo", false);
+            denovo.Click += (_, _) => IrPara(2);
+            var linha = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 4, 0, 6) };
+            linha.Controls.AddRange([baixar, denovo]);
+            lista.Controls.Add(linha);
+        }
         lista.Controls.Add(Texto($"Vídeo: {p.Altura}p {p.Qps} qps  ·  {(p.CodificacaoPrincipal.Av1 ? "AV1" : "H.264")} {p.CodificacaoPrincipal.Kbps:N0} kbps"
             + (p.CodificacaoCompartilhada is { } c ? $"  ·  outras plataformas em H.264 {c.Kbps:N0} kbps" : ""), Cinza));
         lista.Controls.Add(Texto($"O vídeo é codificado {(p.Codificacoes == 1 ? "uma vez só e vai igual para todas" : "duas vezes: AV1 para o YouTube e H.264 para as outras")}.", Cinza));
@@ -268,6 +286,7 @@ internal sealed class JanelaPrincipal : Form
         foreach (var t in new[]
         {
             $"Um perfil NOVO \"{GeradorPerfilObs.NomePerfil}\" é criado no OBS e passa a ser o perfil ativo. Os seus perfis atuais não são alterados.",
+            "Chave, qualidade, pasta de gravação e conta conectada ficam dentro de cada perfil: no perfil novo, as antigas não aparecem, mas continuam guardadas no seu. Para voltar, use o menu Perfil do OBS ou o botão deste programa.",
             "Se o perfil do programa já existir, a versão anterior é guardada como cópia.",
             Esc.UsarCenasProntas == true ? $"Uma coleção de cenas NOVA \"{GeradorCenasObs.NomeColecao}\" é criada e passa a ser a ativa. As suas coleções atuais ficam guardadas no OBS (menu Coleção de cenas)." : "As cenas do OBS continuam as mesmas.",
             _semAudioWindows ? "O áudio do Windows NÃO é alterado (modo de teste); o OBS usa o áudio escolhido." : audio is { AudioDoComputador: false } ? $"O {audio.Nome} vira o som e o microfone padrão do Windows, com os ajustes de primeira vez (48.000 Hz, sem modo exclusivo, sem \"Escutar\")." : "O som e o microfone padrão do Windows continuam como estão.",
@@ -282,7 +301,7 @@ internal sealed class JanelaPrincipal : Form
     {
         if (_plano is null) return;
         var destino = _pastaObsTeste ?? GeradorPerfilObs.PastaObsPadrao;
-        if (MessageBox.Show(this, $"Criar o perfil \"{GeradorPerfilObs.NomePerfil}\" no OBS{(_pastaObsTeste is null ? "" : $" (MODO DE TESTE: {destino})")} e ajustar o áudio escolhido?",
+        if (MessageBox.Show(this, $"Criar o perfil \"{GeradorPerfilObs.NomePerfil}\" no OBS{(_pastaObsTeste is null ? "" : $" (MODO DE TESTE: {destino})")} e ajustar o áudio escolhido?{(_faltaPlugin ? $"\n\nATENÇÃO: sem o plugin Multiple RTMP, a live vai só para {_plano.Principal.NomeExibido}." : "")}",
                 Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
 
         var log = new StringBuilder();
@@ -306,6 +325,8 @@ internal sealed class JanelaPrincipal : Form
                 AjustesAudio.DefinirPadrao(a.Saida); if (a.Entrada is not null) AjustesAudio.DefinirPadrao(a.Entrada);
                 log.AppendLine($"✔ {a.Nome} como som e microfone padrão do Windows");
             }
+            if (GeradorPerfilObs.PerfilAnterior(destino) is { } antigo)
+                log.AppendLine().AppendLine($"O seu perfil \"{antigo}\" continua guardado. Para voltar a ele: menu Perfil do OBS, ou o botão na próxima tela.");
             log.AppendLine().AppendLine("Próximo passo: o teste de 2 minutos (a próxima tela explica).");
             MessageBox.Show(this, log.ToString(), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
             ConfiguradoEm = DateTime.Now; Relatorio = null;
@@ -328,9 +349,11 @@ internal sealed class JanelaPrincipal : Form
         foreach (var (n, t) in new[]
         {
             ("1", "Abra o OBS. O perfil \"WABEST Live Pronta\" já está ativo."),
-            ("2", "Abra o jogo e deixe a cena do jogo no ar, como numa live de verdade."),
-            ("3", "Clique em Iniciar transmissão. Para não aparecer ao vivo, no YouTube crie antes uma live Privada; ou use Gravar, que testa só o PC (sem a internet)."),
-            ("4", "Espere pelo menos 2 minutos e clique em Parar."),
+            ("2", "Abra o jogo e deixe a cena do jogo no ar, como numa live de verdade. No Mixer de áudio, confira se o som do PC não está no mudo."
+                + (Esc.UsarCenasProntas == true ? " Se o jogo não aparecer: dois cliques em Captura de jogo > Modo > Capturar janela específica, e escolha o jogo." : "")),
+            ("3", "Clique em Iniciar transmissão. Para não aparecer ao vivo, no YouTube crie antes uma live Privada; ou use Gravar, que testa só o PC (sem a internet)."
+                + (Esc.Twitch ? " Na Twitch, a chave com ?bandwidthtest=true no final faz um teste que não aparece no canal; depois, tire esse final para a live de verdade." : "")),
+            ("4", "Espere pelo menos 2 minutos e clique em Parar (a transmissão e, se estiver gravando, a gravação)."),
             ("5", "Volte aqui e clique em Ver resultado. O OBS pode continuar aberto."),
         }) lista.Controls.Add(Texto($"{n}.  {t}", Color.White, 10.5f));
 
@@ -339,7 +362,7 @@ internal sealed class JanelaPrincipal : Form
         {
             var pastaObs = _pastaObsTeste ?? GeradorPerfilObs.PastaObsPadrao;
             var log = LeitorLogObs.LogMaisRecente(pastaObs, ConfiguradoEm);
-            Relatorio = RegrasTeste.Avaliar(log is null ? null : LeitorLogObs.UltimaSessao(LeitorLogObs.LerLinhas(log)), Math.Max(0, Esc.Qualidade));
+            Relatorio = RegrasTeste.Avaliar(log is null ? null : LeitorLogObs.UltimaSessao(LeitorLogObs.LerLinhas(log)), Math.Max(0, Esc.Qualidade), Math.Max(0, Esc.QuantasPlataformas - 1));
             IrPara(3);
         };
         lista.Controls.Add(ver);
@@ -364,9 +387,30 @@ internal sealed class JanelaPrincipal : Form
                 lista.Controls.Add(Texto("Volta ao resumo com a nova qualidade; clique em Configurar e faça o teste de novo.", Cinza, 9.5f));
             }
         }
+        MostrarVoltarPerfil(lista);
         _proximo.Text = "Concluir";
         _proximo.Enabled = true;
         _conteudo.Controls.Add(lista);
+    }
+
+    private void MostrarVoltarPerfil(FlowLayoutPanel lista)
+    {
+        var pastaObs = _pastaObsTeste ?? GeradorPerfilObs.PastaObsPadrao;
+        if (GeradorPerfilObs.PerfilAnterior(pastaObs) is not { } antigo) return;
+        var b = Botao($"↩  Voltar ao meu perfil \"{antigo}\"", false); b.AutoSize = true; b.Margin = new Padding(0, 22, 0, 0);
+        b.Click += (_, _) =>
+        {
+            try
+            {
+                if (System.Diagnostics.Process.GetProcessesByName("obs64").Length > 0) throw new InvalidOperationException("Feche o OBS (Arquivo > Sair) e clique de novo.");
+                var nome = GeradorPerfilObs.VoltarAoAnterior(pastaObs);
+                MessageBox.Show(this, $"Pronto: o OBS vai abrir com o seu perfil \"{nome}\". O perfil do programa continua no menu Perfil, se quiser usar depois.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                IrPara(_passo);
+            }
+            catch (Exception e) { MessageBox.Show(this, e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        };
+        lista.Controls.Add(b);
+        lista.Controls.Add(Texto("Volta o OBS para as suas configurações de antes. Nada é apagado.", Cinza, 9.5f));
     }
 
     // ================= peças visuais =================

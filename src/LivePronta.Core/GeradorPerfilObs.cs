@@ -63,6 +63,52 @@ public static class GeradorPerfilObs
         return ini;
     }
 
+    /// <summary>
+    /// O perfil que estava ativo antes do programa, tirado da cópia mais recente do ini. null = o perfil do programa
+    /// não é o ativo, não há cópia ou o perfil antigo não existe mais.
+    /// </summary>
+    public static string? PerfilAnterior(string pastaObs) => Anterior(pastaObs) is { } a ? LerIni(a.Copia, "Profile") : null;
+
+    /// <summary>Volta ao perfil anterior (e à coleção de cenas anterior, se a do programa for a ativa). Nada é apagado.</summary>
+    public static string VoltarAoAnterior(string pastaObs, DateTime? agora = null)
+    {
+        var (ini, copia) = Anterior(pastaObs) ?? throw new InvalidOperationException("Não achei o perfil anterior. No OBS, escolha o seu perfil no menu Perfil.");
+        var linhas = File.ReadAllLines(ini, Encoding.UTF8).ToList();
+        var nome = LerIni(copia, "Profile")!;
+        var chaves = new List<string> { "Profile", "ProfileDir" };
+        if (LerIni(linhas, "SceneCollection") == GeradorCenasObs.NomeColecao) chaves.AddRange(["SceneCollection", "SceneCollectionFile"]);
+        File.Copy(ini, $"{ini}.antes-voltar-{(agora ?? DateTime.Now):yyyyMMdd-HHmmss}");
+        foreach (var c in chaves)
+            if (LerIni(copia, c) is { } v) DefinirIni(linhas, "Basic", c, v);
+        File.WriteAllLines(ini, linhas, new UTF8Encoding(true));
+        return nome;
+    }
+
+    private static (string Ini, List<string> Copia)? Anterior(string pastaObs)
+    {
+        var ini = Path.Combine(pastaObs, "user.ini");
+        if (!File.Exists(ini)) ini = Path.Combine(pastaObs, "global.ini");
+        if (!File.Exists(ini) || LerIni(File.ReadAllLines(ini, Encoding.UTF8), "ProfileDir") != PastaPerfil) return null;
+        foreach (var arq in Directory.GetFiles(pastaObs, Path.GetFileName(ini) + ".antes-wabest-*").OrderByDescending(x => x, StringComparer.Ordinal))
+        {
+            var copia = File.ReadAllLines(arq, Encoding.UTF8).ToList();
+            if (LerIni(copia, "ProfileDir") is { } dir && dir != PastaPerfil && LerIni(copia, "Profile") is not null
+                && Directory.Exists(Path.Combine(pastaObs, "basic", "profiles", dir))) return (ini, copia);
+        }
+        return null;
+    }
+
+    private static string? LerIni(IEnumerable<string> linhas, string chave)
+    {
+        var dentro = false;
+        foreach (var l in linhas.Select(x => x.Trim()))
+        {
+            if (l.StartsWith('[') && l.EndsWith(']')) dentro = l == "[Basic]";
+            else if (dentro && l.StartsWith(chave + "=", StringComparison.Ordinal) && l.Length > chave.Length + 1) return l[(chave.Length + 1)..];
+        }
+        return null;
+    }
+
     internal static string BasicIni(PlanoLive p)
     {
         var largura = p.Altura * 16 / 9;

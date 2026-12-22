@@ -85,6 +85,32 @@ public sealed class GeradorPerfilObsTests : IDisposable
     }
 
     [Fact]
+    public void Voltar_devolve_o_perfil_e_as_cenas_de_antes_mesmo_configurando_duas_vezes()
+    {
+        var ini = Path.Combine(_obs, "user.ini");
+        Directory.CreateDirectory(Path.Combine(_obs, "basic", "profiles", "Sem_nome"));
+        File.WriteAllLines(ini, ["[Basic]", "Profile=Sem nome", "ProfileDir=Sem_nome", "SceneCollection=Sem nome", "SceneCollectionFile=Sem_nome", "[Outra]", "A=1"]);
+        Assert.Null(GeradorPerfilObs.PerfilAnterior(_obs));
+
+        GeradorPerfilObs.Ativar(_obs, new DateTime(2026, 12, 22, 11, 0, 0));
+        GeradorPerfilObs.Ativar(_obs, new DateTime(2026, 12, 22, 11, 5, 0), ativarCenas: true);
+        Assert.Equal("Sem nome", GeradorPerfilObs.PerfilAnterior(_obs));
+
+        Assert.Equal("Sem nome", GeradorPerfilObs.VoltarAoAnterior(_obs));
+        Assert.Equal(["[Basic]", "Profile=Sem nome", "ProfileDir=Sem_nome", "SceneCollection=Sem nome", "SceneCollectionFile=Sem_nome", "[Outra]", "A=1"], File.ReadAllLines(ini));
+        Assert.Null(GeradorPerfilObs.PerfilAnterior(_obs));
+    }
+
+    [Fact]
+    public void Plugin_multi_rtmp_e_achado_nos_dois_lugares()
+    {
+        Assert.False(LeitorComputador.TemPluginMultiRtmp(_obs, _obs));
+        var dir = Path.Combine(_obs, "obs-plugins", "64bit"); Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "obs-multi-rtmp.dll"), "");
+        Assert.True(LeitorComputador.TemPluginMultiRtmp(_obs, "Z:/nada"));
+    }
+
+    [Fact]
     public void Ativar_troca_so_o_perfil_no_user_ini_e_guarda_copia()
     {
         var ini = Path.Combine(_obs, "user.ini");

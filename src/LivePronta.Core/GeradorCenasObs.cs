@@ -96,7 +96,7 @@ public static class GeradorCenasObs
         }
 
         var jogo = Fonte("Captura de jogo", "game_capture", "game_capture",
-            new JsonObject { ["capture_mode"] = "any_fullscreen", ["capture_cursor"] = false, ["allow_transparency"] = false });
+            new JsonObject { ["capture_mode"] = "any_fullscreen", ["capture_cursor"] = false, ["allow_transparency"] = false, ["capture_audio"] = false });
         var tela = Fonte("Captura de tela", "monitor_capture", "monitor_capture", new JsonObject { ["capture_cursor"] = true });
         var fundo = Fonte("Fundo", "color_source", "color_source_v3", new JsonObject { ["color"] = CorFundo, ["width"] = w, ["height"] = h });
         var texto = Fonte("Texto Já volto", "text_gdiplus", "text_gdiplus_v3", new JsonObject
