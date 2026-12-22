@@ -19,7 +19,7 @@ public static class RegrasAjustes
     public static IReadOnlyList<string> Mudancas(string qual, EstadoAjustes e)
     {
         var lista = new List<string>();
-        if (e.TaxaHz > 0 && e.TaxaHz != TaxaLive) lista.Add($"{qual} em 48.000 Hz (hoje está em {e.TaxaHz:N0} Hz)");
+        if (e.TaxaHz > 0 && e.TaxaHz != TaxaLive) lista.Add(string.Create(Formato.PtBr, $"{qual} em 48.000 Hz (hoje está em {e.TaxaHz:N0} Hz)"));
         if (e.Exclusivo) lista.Add($"{qual} sem modo exclusivo");
         if (e.Escutando == true) lista.Add($"{qual} sem \"Escutar este dispositivo\" (evita ouvir a própria voz)");
         return lista;

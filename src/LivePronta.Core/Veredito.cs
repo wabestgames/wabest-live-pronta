@@ -118,7 +118,7 @@ public static class CalculadoraVeredito
             p.Nucleos >= NucleosMinimo ? Situacao.Ok : Situacao.AbaixoDoMinimo);
 
     private static ItemVerificado VerificarMemoria(double gb) =>
-        new("Memória", $"{gb:0.#} GB", $"{MemoriaMinimaGB:0} GB",
+        new("Memória", string.Create(Formato.PtBr, $"{gb:0.#} GB"), $"{MemoriaMinimaGB:0} GB",
             gb >= MemoriaMinimaGB ? Situacao.Ok : Situacao.AbaixoDoMinimo);
 
     private static ItemVerificado VerificarCodificador(InfoPlacaVideo? p)
@@ -146,7 +146,7 @@ public static class CalculadoraVeredito
     {
         if (mbps is null)
             return new("Upload", "não medido", $"{UploadMinimoMbps:0} Mbps", Situacao.Atencao);
-        return new("Upload", $"{mbps:0.0} Mbps (aproximado)", $"{UploadMinimoMbps:0} Mbps",
+        return new("Upload", string.Create(Formato.PtBr, $"{mbps:0.0} Mbps (aproximado)"), $"{UploadMinimoMbps:0} Mbps",
             mbps >= UploadMinimoMbps ? Situacao.Ok : Situacao.AbaixoDoMinimo,
             mbps >= UploadMinimoMbps ? null : "Abaixo de 5 Mbps a live trava. Tente o cabo de rede ou um plano com mais upload.");
     }
@@ -159,7 +159,7 @@ public static class CalculadoraVeredito
             case TipoConexao.Cabo:
                 return new("Conexão", $"cabo de rede ({r.NomeAdaptador})", minimo, Situacao.Ok);
             case TipoConexao.WiFi:
-                var banda = r.BandaGHz is { } b ? $"{b:0.#} GHz" : "banda desconhecida";
+                var banda = r.BandaGHz is { } b ? string.Create(Formato.PtBr, $"{b:0.#} GHz") : "banda desconhecida";
                 var sinal = r.SinalPorcento is { } s ? $"sinal {s}%" : "sinal desconhecido";
                 var texto = $"Wi-Fi, {banda}, {sinal}";
                 if (r.BandaGHz is null || r.SinalPorcento is null)

@@ -70,6 +70,21 @@ public class AudioEChecagensTests
         Assert.Contains(m, x => x.Contains("48.000 Hz") && x.Contains("44.100"));
     }
 
+    [Fact]
+    public void Textos_saem_em_portugues_mesmo_com_Windows_em_ingles()
+    {
+        var antes = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+            Assert.Contains("44.100", RegrasAjustes.Mudancas("microfone", new EstadoAjustes(44100, false, null))[0]);
+            Assert.Contains("2,4 GHz", RegrasChecagens.Avaliar(Pc(rede: new InfoRede(TipoConexao.WiFi, "Wi-Fi", 2.4, 90)))
+                .Concat(RegrasChecagens.Avaliar(Pc(rede: new InfoRede(TipoConexao.WiFi, "Wi-Fi", 6, 90)))).First(c => c.Item == "Wi-Fi").Mensagem);
+            Assert.Contains("6 GHz", RegrasChecagens.Avaliar(Pc(rede: new InfoRede(TipoConexao.WiFi, "Wi-Fi", 6, 90))).Single(c => c.Item == "Wi-Fi").Mensagem);
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = antes; }
+    }
+
     private static SituacaoPc Pc(bool? tomada = true, InfoRede? rede = null, string[]? proc = null, bool wu = false, bool obs = false) =>
         new(tomada, rede ?? new InfoRede(TipoConexao.WiFi, "Wi-Fi", 5, 85), proc ?? [], wu, obs);
 

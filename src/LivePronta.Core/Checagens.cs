@@ -51,7 +51,7 @@ public static class RegrasChecagens
         {
             if (r.BandaGHz is < 5.0) lista.Add(new("Wi-Fi", Gravidade.Aviso, "Wi-Fi em 2,4 GHz: troque para a rede de 5 GHz do roteador."));
             else if (r.SinalPorcento is < CalculadoraVeredito.SinalWiFiMinimo) lista.Add(new("Wi-Fi", Gravidade.Aviso, $"Sinal do Wi-Fi fraco ({r.SinalPorcento}%): aproxime o PC do roteador."));
-            else lista.Add(new("Wi-Fi", Gravidade.Ok, $"Wi-Fi em {r.BandaGHz:0.#} GHz, sinal {r.SinalPorcento}%"));
+            else lista.Add(new("Wi-Fi", Gravidade.Ok, string.Create(Formato.PtBr, $"Wi-Fi em {r.BandaGHz:0.#} GHz, sinal {r.SinalPorcento}%")));
         }
         else if (r.Tipo == TipoConexao.Cabo) lista.Add(new("Conexão", Gravidade.Ok, "Cabo de rede"));
         else lista.Add(new("Conexão", Gravidade.Aviso, "Não achei conexão com a internet."));
