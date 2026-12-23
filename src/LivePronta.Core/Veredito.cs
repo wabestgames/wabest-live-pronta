@@ -50,7 +50,7 @@ public static class CalculadoraVeredito
             VerificarSistema(d.Sistema),
             VerificarProcessador(d.Processador),
             VerificarMemoria(d.MemoriaGB),
-            VerificarCodificador(d.MelhorPlaca),
+            VerificarCodificador(d.MelhorPlaca, d.Placas),
             VerificarObs(d.Obs),
             VerificarUpload(d.UploadMbps),
             VerificarConexao(d.Rede),
@@ -121,7 +121,7 @@ public static class CalculadoraVeredito
         new("Memória", string.Create(Formato.PtBr, $"{gb:0.#} GB"), $"{MemoriaMinimaGB:0} GB",
             gb >= MemoriaMinimaGB ? Situacao.Ok : Situacao.AbaixoDoMinimo);
 
-    private static ItemVerificado VerificarCodificador(InfoPlacaVideo? p)
+    private static ItemVerificado VerificarCodificador(InfoPlacaVideo? p, IReadOnlyList<InfoPlacaVideo> todas)
     {
         const string minimo = "NVIDIA GTX 1650+, Intel 7ª geração+ ou AMD RX 400+";
         if (p is null)
@@ -129,7 +129,18 @@ public static class CalculadoraVeredito
         var ok = p.Nivel >= NivelCodificador.Minimo;
         return new("Codificador de vídeo", $"{p.Codificador} — {p.Nome}", minimo,
             ok ? Situacao.Ok : Situacao.AbaixoDoMinimo,
-            ok ? "Deduzido pelo nome da placa; a versão final confirma pelo OBS." : null);
+            ok ? "Deduzido pelo nome da placa; a versão final confirma pelo OBS." + OutrasPlacas(p, todas) : null);
+    }
+
+    /// <summary>Notebook com duas placas: diz que a outra foi vista e por que não é ela que codifica a live.</summary>
+    private static string OutrasPlacas(InfoPlacaVideo escolhida, IReadOnlyList<InfoPlacaVideo> todas)
+    {
+        var outras = todas.Where(o => o != escolhida && o.Fabricante != Fabricante.Desconhecido).ToList();
+        if (outras.Count == 0) return "";
+        var antiga = outras.Any(o => o.Nivel < NivelCodificador.Minimo);
+        return $" Também encontrada: {string.Join(", ", outras.Select(o => o.Nome).Distinct())}. A live é codificada pela {escolhida.Nome}"
+            + (antiga ? ", porque o codificador da outra é antigo ou não foi confirmado" : "")
+            + "; a outra fica livre para o jogo.";
     }
 
     private static ItemVerificado VerificarObs(InfoObs o)

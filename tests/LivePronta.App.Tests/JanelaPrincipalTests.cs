@@ -21,7 +21,7 @@ public class JanelaPrincipalTests
     {
         var d = new Diagnostico(new InfoSistema("Windows 11 Core", "26H2", 26300, true),
             new InfoProcessador("Intel(R) Core(TM) Ultra 5 125H", 14, 18), 16,
-            [ClassificadorPlacaVideo.Classificar("Intel(R) Arc(TM) Graphics")], new InfoObs(true, new Version(33, 0, 3), @"C:\obs"),
+            [ClassificadorPlacaVideo.Classificar("Intel(R) Arc(TM) Graphics"), ClassificadorPlacaVideo.Classificar("NVIDIA GeForce GTX 1050 Ti")], new InfoObs(true, new Version(33, 0, 3), @"C:\obs"),
             new InfoRede(TipoConexao.WiFi, "Intel(R) Wi-Fi 6E AX211", 5, 80), 52);
         var j = new JanelaPrincipal(Path.GetTempPath()) { Diag = d, Ver = CalculadoraVeredito.Calcular(d) };
         DispositivoAudio S(string n, string i, string id) => new(TipoAudio.Saida, n, i, id);

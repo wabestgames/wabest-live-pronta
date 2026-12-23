@@ -34,6 +34,20 @@ public class CalculadoraVereditoTests
         Assert.Equal(esperado, CalculadoraVeredito.MaxPlataformas(upload));
 
     [Fact]
+    public void Notebook_com_duas_placas_mostra_as_duas_e_diz_qual_codifica()
+    {
+        // caso do 1º testador: i7-7700HQ com HD 630 e GTX 1050 Ti
+        var d = new Diagnostico(new InfoSistema("Windows 10", "22H2", 19045, true), new InfoProcessador("i7-7700HQ", 4, 8), 16,
+            [ClassificadorPlacaVideo.Classificar("Intel(R) HD Graphics 630"), ClassificadorPlacaVideo.Classificar("NVIDIA GeForce GTX 1050 Ti"),
+             ClassificadorPlacaVideo.Classificar("Parsec Virtual Display Adapter")],
+            new InfoObs(true, new Version(33, 0, 3), "x"), new InfoRede(TipoConexao.Cabo, "Ethernet", null, null), 300);
+        var item = CalculadoraVeredito.Calcular(d).Itens.Single(i => i.Item == "Codificador de vídeo");
+        Assert.Contains("HD Graphics 630", item.Encontrado);
+        Assert.Contains("Também encontrada: NVIDIA GeForce GTX 1050 Ti", item.Observacao);
+        Assert.DoesNotContain("Parsec", item.Observacao);
+    }
+
+    [Fact]
     public void Pc_comum_com_25_mbps_recebe_1080p30_em_3_plataformas()
     {
         var v = CalculadoraVeredito.Calcular(Pc(25));

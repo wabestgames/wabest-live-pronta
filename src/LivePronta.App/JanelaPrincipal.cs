@@ -357,6 +357,10 @@ internal sealed class JanelaPrincipal : Form
             ("5", "Volte aqui e clique em Ver resultado. O OBS pode continuar aberto."),
         }) lista.Controls.Add(Texto($"{n}.  {t}", Color.White, 10.5f));
 
+        if (Esc.YouTube)
+            lista.Controls.Add(Texto("YouTube: neste perfil a live vai pela chave, sem conta conectada. Por isso o botão Gerenciar transmissão e o chat do YouTube não aparecem no OBS; use o YouTube Studio. "
+                + "Se preferir os botões, conecte a conta no OBS em Configurações > Transmissão. O canal precisa ter a transmissão ao vivo liberada em youtube.com/features (na primeira vez pode levar até 24 horas).", Cinza, 9.5f));
+
         var ver = Botao("▶  Ver resultado", true); ver.Width = 220; ver.Margin = new Padding(0, 12, 0, 8);
         ver.Click += (_, _) =>
         {
