@@ -357,6 +357,9 @@ internal sealed class JanelaPrincipal : Form
             ("5", "Volte aqui e clique em Ver resultado. O OBS pode continuar aberto."),
         }) lista.Controls.Add(Texto($"{n}.  {t}", Color.White, 10.5f));
 
+        if (Esc.QuantasPlataformas > 1)
+            lista.Controls.Add(Texto("Todas juntas: confira no menu Perfil se \"WABEST Live Pronta\" está marcado e use só o botão Iniciar transmissão do OBS (painel Controles). Ele liga e desliga todas as plataformas de uma vez. "
+                + "O botão Iniciar do painel do plugin liga só aquela plataforma.", Color.White, 10.5f, FontStyle.Bold));
         if (Esc.YouTube)
             lista.Controls.Add(Texto("YouTube: neste perfil a live vai pela chave, sem conta conectada. Por isso o botão Gerenciar transmissão e o chat do YouTube não aparecem no OBS; use o YouTube Studio. "
                 + "Se preferir os botões, conecte a conta no OBS em Configurações > Transmissão. O canal precisa ter a transmissão ao vivo liberada em youtube.com/features (na primeira vez pode levar até 24 horas).", Cinza, 9.5f));
