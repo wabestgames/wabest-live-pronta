@@ -29,6 +29,9 @@ public sealed class Escolhas
     /// <summary>Criar e usar as cenas prontas do programa. null = decidir pelo OBS da pessoa (sem cenas próprias → sim).</summary>
     public bool? UsarCenasProntas { get; set; }
 
+    /// <summary>Lugar da câmera pequena na cena Gameplay.</summary>
+    public PosicaoCamera CameraNoJogo { get; set; }
+
     public int QuantasPlataformas => new[] { YouTube, Twitch, Kick, Outra }.Count(x => x);
 
     public IReadOnlyList<Destino> Destinos()
@@ -96,7 +99,7 @@ public static class RegrasEscolhas
 
     // ---------- última escolha (sem chaves) ----------
 
-    private sealed record Salvo(bool YouTube, bool Twitch, bool Kick, bool Outra, string ServidorKick, string NomeOutra, string ServidorOutra, int Qualidade, string? Audio, bool? UsarCenasProntas = null);
+    private sealed record Salvo(bool YouTube, bool Twitch, bool Kick, bool Outra, string ServidorKick, string NomeOutra, string ServidorOutra, int Qualidade, string? Audio, bool? UsarCenasProntas = null, PosicaoCamera CameraNoJogo = PosicaoCamera.CentroDeBaixo);
 
     public static string ArquivoPadrao => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WABEST Live Pronta", "escolhas.json");
@@ -104,7 +107,7 @@ public static class RegrasEscolhas
     public static void Salvar(Escolhas e, string arquivo)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(arquivo)!);
-        var s = new Salvo(e.YouTube, e.Twitch, e.Kick, e.Outra, e.ServidorKick, e.NomeOutra, e.ServidorOutra, e.Qualidade, e.Audio, e.UsarCenasProntas);
+        var s = new Salvo(e.YouTube, e.Twitch, e.Kick, e.Outra, e.ServidorKick, e.NomeOutra, e.ServidorOutra, e.Qualidade, e.Audio, e.UsarCenasProntas, e.CameraNoJogo);
         File.WriteAllText(arquivo, JsonSerializer.Serialize(s, new JsonSerializerOptions { WriteIndented = true }));
     }
 
@@ -116,7 +119,7 @@ public static class RegrasEscolhas
                 return new Escolhas
                 {
                     YouTube = s.YouTube, Twitch = s.Twitch, Kick = s.Kick, Outra = s.Outra, ServidorKick = s.ServidorKick ?? "",
-                    NomeOutra = s.NomeOutra ?? "", ServidorOutra = s.ServidorOutra ?? "", Qualidade = s.Qualidade, Audio = s.Audio, UsarCenasProntas = s.UsarCenasProntas,
+                    NomeOutra = s.NomeOutra ?? "", ServidorOutra = s.ServidorOutra ?? "", Qualidade = s.Qualidade, Audio = s.Audio, UsarCenasProntas = s.UsarCenasProntas, CameraNoJogo = s.CameraNoJogo,
                 };
         }
         catch (JsonException) { }

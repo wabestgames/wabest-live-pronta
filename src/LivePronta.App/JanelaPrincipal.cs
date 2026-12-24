@@ -268,6 +268,33 @@ internal sealed class JanelaPrincipal : Form
         lista.Controls.Add(Texto(temProprias
             ? "Você já tem cenas suas no OBS: deixe desmarcado para continuar com elas (o áudio delas não é alterado). Se marcar, as cenas novas ficam numa coleção separada e as suas continuam guardadas."
             : "O OBS ainda não tem cenas montadas. As cenas prontas já vêm com o áudio do PC e o microfone escolhidos.", Cinza, 9.5f));
+        if (Esc.UsarCenasProntas == true)
+        {
+            var previas = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 6, 0, 2) };
+            for (var i = 0; i < GeradorCenasObs.Cenas.Length; i++)
+            {
+                var cartao = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = new Padding(0, 0, 8, 0) };
+                cartao.Controls.Add(new PictureBox { Image = PackOverlays.Miniatura(GeradorCenasObs.Cenas[i], Esc.CameraNoJogo), SizeMode = PictureBoxSizeMode.Zoom, Width = 158, Height = 89, Margin = new Padding(0) });
+                cartao.Controls.Add(Texto(GeradorCenasObs.Cenas[i], Color.White, 9f));
+                previas.Controls.Add(cartao);
+            }
+            lista.Controls.Add(previas);
+            var posicoes = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 2) };
+            posicoes.Controls.Add(Texto("Câmera no Gameplay:", Color.White, 10.5f, FontStyle.Bold));
+            foreach (var (pos, nome) in new[] { (PosicaoCamera.CentroDeBaixo, "Centro de baixo (menor)"), (PosicaoCamera.CantoEsquerdo, "Canto esquerdo de baixo (maior)") })
+            {
+                var r = new RadioButton { Text = nome, AutoSize = true, Checked = Esc.CameraNoJogo == pos, Font = new Font("Segoe UI", 10.5f), Margin = new Padding(14, 2, 0, 0) };
+                r.CheckedChanged += (_, _) =>
+                {
+                    if (!r.Checked) return;
+                    Esc.CameraNoJogo = pos;
+                    ((PictureBox)previas.Controls[2].Controls[0]).Image = PackOverlays.Miniatura(GeradorCenasObs.Cenas[2], pos);
+                };
+                posicoes.Controls.Add(r);
+            }
+            lista.Controls.Add(posicoes);
+            lista.Controls.Add(Texto("Câmera, jogo e chat são exemplos. Os textos podem ser editados no OBS. O microfone só vai ao ar no Bate-papo e no Gameplay.", Cinza, 9.5f));
+        }
 
         lista.Controls.Add(Titulo("Checagens antes da live"));
         _checagens = Diag is null ? [] : RegrasChecagens.Avaliar(LeitorSituacao.Ler(Diag.Rede));
@@ -313,7 +340,8 @@ internal sealed class JanelaPrincipal : Form
             var cenas = Esc.UsarCenasProntas == true;
             if (cenas)
             {
-                var arq = GeradorCenasObs.Gerar(destino, _plano.Altura * 16 / 9, _plano.Altura, AudioCenas.De(OpcoesAudio.FirstOrDefault(o => o.Nome == Esc.Audio)));
+                PackOverlays.Criar(destino);
+                var arq = GeradorCenasObs.Gerar(destino, _plano.Altura * 16 / 9, _plano.Altura, AudioCenas.De(OpcoesAudio.FirstOrDefault(o => o.Nome == Esc.Audio)), camera: Esc.CameraNoJogo);
                 log.AppendLine($"✔ Cenas criadas ({string.Join(", ", GeradorCenasObs.Cenas)}): {arq}");
             }
             GeradorPerfilObs.Ativar(destino, ativarCenas: cenas);
@@ -349,14 +377,18 @@ internal sealed class JanelaPrincipal : Form
         foreach (var (n, t) in new[]
         {
             ("1", "Abra o OBS. O perfil \"WABEST Live Pronta\" já está ativo."),
-            ("2", "Abra o jogo e deixe a cena do jogo no ar, como numa live de verdade. No Mixer de áudio, confira se o som do PC não está no mudo."
-                + (Esc.UsarCenasProntas == true ? " Se o jogo não aparecer: dois cliques em Captura de jogo > Modo > Capturar janela específica, e escolha o jogo." : "")),
+            ("2", (Esc.UsarCenasProntas == true ? "Abra o jogo e escolha a cena Gameplay no OBS" : "Abra o jogo e deixe a cena do jogo no ar") + ", como numa live de verdade. No Mixer de áudio, confira se o som do PC não está no mudo."
+                + (Esc.UsarCenasProntas == true ? " Se o jogo não aparecer: dois cliques em Captura de jogo > Modo > Capturar janela específica, e escolha o jogo; ou ligue o olhinho da Captura de tela." : "")),
             ("3", "Clique em Iniciar transmissão. Para não aparecer ao vivo, no YouTube crie antes uma live Privada; ou use Gravar, que testa só o PC (sem a internet)."
                 + (Esc.Twitch ? " Na Twitch, a chave com ?bandwidthtest=true no final faz um teste que não aparece no canal; depois, tire esse final para a live de verdade." : "")),
             ("4", "Espere pelo menos 2 minutos e clique em Parar (a transmissão e, se estiver gravando, a gravação)."),
             ("5", "Volte aqui e clique em Ver resultado. O OBS pode continuar aberto."),
         }) lista.Controls.Add(Texto($"{n}.  {t}", Color.White, 10.5f));
 
+        if (Esc.UsarCenasProntas == true)
+            lista.Controls.Add(Texto("Cenas prontas: dois cliques em Câmera para escolher a sua (sem câmera, desligue o olhinho de Câmera e de Moldura da câmera). "
+                + "Dois cliques em Chat para colar o endereço do chat em janela separada"
+                + (Esc.Twitch ? "; na Twitch é twitch.tv/popout/SEU_CANAL/chat" : "") + (Esc.YouTube ? "; no YouTube ele muda a cada live" : "") + ".", Cinza, 9.5f));
         if (Esc.QuantasPlataformas > 1)
             lista.Controls.Add(Texto("Todas juntas: confira no menu Perfil se \"WABEST Live Pronta\" está marcado e use só o botão Iniciar transmissão do OBS (painel Controles). Ele liga e desliga todas as plataformas de uma vez. "
                 + "O botão Iniciar do painel do plugin liga só aquela plataforma.", Color.White, 10.5f, FontStyle.Bold));

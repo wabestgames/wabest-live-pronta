@@ -69,12 +69,14 @@ public sealed class EscolhasTests : IDisposable
     public void Arquivo_salvo_lembra_a_escolha_e_nunca_guarda_chaves()
     {
         var e = Completa(); e.ChaveYouTube = "SEGREDO-YT"; e.ChaveOutra = "SEGREDO-ST";
+        e.CameraNoJogo = PosicaoCamera.CantoEsquerdo;
         RegrasEscolhas.Salvar(e, _arq);
 
         var texto = File.ReadAllText(_arq);
         Assert.DoesNotContain("SEGREDO", texto);
 
         var c = RegrasEscolhas.Carregar(_arq);
+        Assert.Equal(PosicaoCamera.CantoEsquerdo, c.CameraNoJogo);
         Assert.True(c.YouTube && c.Twitch && c.Outra && !c.Kick);
         Assert.Equal("Starvios", c.NomeOutra);
         Assert.Equal(3, c.Qualidade);

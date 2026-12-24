@@ -14,7 +14,7 @@ Feito para quem está começando, inclusive com PC mais simples. Em PCs mais for
 
 1. **Diagnóstico:** lê o processador, a memória, a placa de vídeo, a versão do OBS, a conexão (cabo ou Wi-Fi) e mede o upload. Diz com sinceridade até quantas plataformas o PC aguenta ao mesmo tempo e em qual qualidade.
 2. **Escolhas:** onde transmitir (com a chave de cada plataforma), a qualidade e o áudio (headset ou o áudio padrão do Windows). Tudo pode ser mudado; o programa só avisa quando uma escolha pode travar a live.
-3. **Resumo e configuração:** mostra o que vai acontecer e, com a confirmação da pessoa, cria um perfil **novo** no OBS (e, se ela quiser, cenas prontas), sem apagar nem alterar o que já existia.
+3. **Resumo e configuração:** mostra o que vai acontecer e, com a confirmação da pessoa, cria um perfil **novo** no OBS (e, se ela quiser, um pack com 5 cenas prontas: Live iniciando, Bate-papo, Gameplay, Pausa e Live encerrada), sem apagar nem alterar o que já existia.
 4. **Teste de 2 minutos:** lê o resultado no próprio OBS e diz se está tudo certo ou o que ajustar (menos de 1% de perda na renderização, na codificação e na rede).
 
 ## Requisitos mínimos

@@ -70,6 +70,7 @@ public class JanelaPrincipalTests
         j.IrPara(2); Application.DoEvents(); Capturar(j, "3-resumo-sem-plugin");
         j.TemPlugin = _ => true;
         j.IrPara(2); Application.DoEvents(); Capturar(j, "3-resumo");
+        j.Esc.CameraNoJogo = PosicaoCamera.CantoEsquerdo; j.IrPara(2); Application.DoEvents(); Capturar(j, "3-resumo-canto");
         Assert.Contains("Configurar", Proximo(j).Text);
 
         j.IrPara(3); Application.DoEvents(); Capturar(j, "4-teste-antes");
