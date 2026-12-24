@@ -222,6 +222,38 @@ internal sealed class JanelaPrincipal : Form
     internal Func<string?, bool> TemPlugin = pasta => LeitorComputador.TemPluginMultiRtmp(pasta);
     private bool _faltaPlugin;
 
+    private async Task InstalarPlugin(Button botao)
+    {
+        void Avisar(string t) => MessageBox.Show(this, t, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        static bool ObsAberto() => System.Diagnostics.Process.GetProcessesByName("obs64").Length > 0;
+        if (ObsAberto()) { Avisar("Feche o OBS (Arquivo > Sair) e clique de novo."); return; }
+        botao.Enabled = _proximo.Enabled = false; botao.Text = "Procurando…";
+        try
+        {
+            var plugin = new InstaladorPlugin();
+            var p = await plugin.ProcurarAsync();
+            if (MessageBox.Show(this, $"Baixar e abrir o instalador do plugin Multiple RTMP?\n\nArquivo: {p.Arquivo}\nVersão: {p.Versao}  ·  {p.Tamanho}\nOrigem: github.com/sorayuki/obs-multi-rtmp (o autor do plugin)\n\n"
+                    + "Na janela que abrir, não mude a pasta: clique em Install e, no fim, em Close. O Windows pode pedir uma confirmação antes.",
+                    Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            botao.Text = "Baixando…";
+            var arquivo = await plugin.BaixarAsync(p, Path.Combine(Path.GetTempPath(), "WABEST Live Pronta"));
+            if (ObsAberto()) { Avisar("O OBS foi aberto. Feche o OBS (Arquivo > Sair) e clique de novo."); return; }
+            botao.Text = "Instalando…";
+            using (var proc = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(arquivo) { UseShellExecute = true }))
+                if (proc is not null) await proc.WaitForExitAsync();
+            if (IsDisposed) return;
+            if (TemPlugin(Diag?.Obs.Pasta)) MessageBox.Show(this, "Pronto: o plugin Multiple RTMP está instalado.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            else Avisar("Ainda não encontrei o plugin. Se o instalador continua aberto, termine e clique em Verificar de novo.");
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            Avisar("O Windows não abriu o instalador: ele foi cancelado ou bloqueado pela proteção do Windows. Não desligue a proteção por causa disso. Sem o plugin, dá para fazer a live em uma plataforma.");
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { Avisar("Não consegui baixar o plugin. Confira a internet e tente de novo, ou use Abrir a página do plugin."); }
+        catch (Exception e) { Avisar(e.Message); }
+        finally { if (!IsDisposed && _passo == 2) IrPara(2); }
+    }
+
     private void MontarResumo()
     {
         var lista = Pilha();
@@ -240,13 +272,15 @@ internal sealed class JanelaPrincipal : Form
         if (_faltaPlugin)
         {
             lista.Controls.Add(Texto($"✖  Falta instalar o plugin Multiple RTMP. Sem ele, a live vai só para {p.Principal.NomeExibido}.", Vermelho, 11f, FontStyle.Bold));
-            lista.Controls.Add(Texto("Baixe o instalador para Windows na página oficial do plugin, instale com o OBS fechado e clique em Verificar de novo. Use a versão mais nova do OBS: o plugin acompanha as versões recentes.", Color.White));
+            lista.Controls.Add(Texto("O programa baixa o instalador da página oficial do autor, confere o arquivo e abre para você. Se preferir, baixe pela página. Use a versão mais nova do OBS: o plugin acompanha as versões recentes.", Color.White));
+            var instalar = Botao("Baixar e instalar", true);
+            instalar.Click += async (_, _) => await InstalarPlugin(instalar);
             var baixar = Botao("Abrir a página do plugin", false); baixar.Width = 240;
             baixar.Click += (_, _) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(LeitorComputador.PaginaPluginMultiRtmp) { UseShellExecute = true });
             var denovo = Botao("Verificar de novo", false);
             denovo.Click += (_, _) => IrPara(2);
             var linha = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 4, 0, 6) };
-            linha.Controls.AddRange([baixar, denovo]);
+            linha.Controls.AddRange([instalar, baixar, denovo]);
             lista.Controls.Add(linha);
         }
         lista.Controls.Add(Texto($"Vídeo: {p.Altura}p {p.Qps} qps  ·  {(p.CodificacaoPrincipal.Av1 ? "AV1" : "H.264")} {p.CodificacaoPrincipal.Kbps:N0} kbps"
