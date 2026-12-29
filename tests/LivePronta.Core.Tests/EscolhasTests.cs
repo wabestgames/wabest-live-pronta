@@ -14,7 +14,7 @@ public sealed class EscolhasTests : IDisposable
 
     private static Escolhas Completa() => new()
     {
-        YouTube = true, ChaveYouTube = "yt", Twitch = true, ChaveTwitch = "tw",
+        YouTube = true, YouTubePelaConta = false, ChaveYouTube = "yt", Twitch = true, ChaveTwitch = "tw",
         Outra = true, ChaveOutra = "st", NomeOutra = "Starvios", ServidorOutra = "rtmp://hls-eu1.starvios.com:1936/live",
         Qualidade = 3, Audio = "Fuxi-H6",
     };
@@ -35,6 +35,20 @@ public sealed class EscolhasTests : IDisposable
         Assert.False(pode);
         Assert.Contains(msgs, m => m.StartsWith("Twitch: cole a chave"));
         Assert.Contains(msgs, m => m.StartsWith("Kick: cole o servidor"));
+    }
+
+    [Fact]
+    public void YouTube_pela_conta_dispensa_a_chave_e_pela_chave_exige()
+    {
+        var e = new Escolhas { YouTube = true, Audio = "x" };
+        Assert.True(e.YouTubePelaConta);
+        Assert.True(RegrasEscolhas.Validar(e, null, null).PodeSeguir);
+
+        e.ChaveYouTube = "colada-antes";
+        Assert.Equal("", e.Destinos().Single().Chave);   // pela conta, uma chave esquecida no campo não vai para o OBS
+
+        e.YouTubePelaConta = false; e.ChaveYouTube = "";
+        Assert.False(RegrasEscolhas.Validar(e, null, null).PodeSeguir);
     }
 
     [Fact]
@@ -77,6 +91,7 @@ public sealed class EscolhasTests : IDisposable
 
         var c = RegrasEscolhas.Carregar(_arq);
         Assert.Equal(PosicaoCamera.CantoEsquerdo, c.CameraNoJogo);
+        Assert.False(c.YouTubePelaConta);
         Assert.True(c.YouTube && c.Twitch && c.Outra && !c.Kick);
         Assert.Equal("Starvios", c.NomeOutra);
         Assert.Equal(3, c.Qualidade);

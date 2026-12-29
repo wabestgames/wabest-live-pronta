@@ -31,7 +31,7 @@ public class JanelaPrincipalTests
              E("Grupo de microfones", "Tecnologia Intel® Smart Sound para microfones digitais", "d")], "c", "d");
         j.Esc = new Escolhas
         {
-            YouTube = true, ChaveYouTube = "yt", Twitch = true, ChaveTwitch = "tw",
+            YouTube = true, Twitch = true, ChaveTwitch = "tw",
             Outra = true, NomeOutra = "Starvios", ServidorOutra = "rtmp://hls-eu1.starvios.com:1936/live", ChaveOutra = "st",
         };
         return j;
@@ -61,6 +61,11 @@ public class JanelaPrincipalTests
         j.IrPara(1); Application.DoEvents(); Capturar(j, "2-escolhas");
         Assert.True(Proximo(j).Enabled);
         Assert.Equal(3, j.Esc.Qualidade);                    // PC forte com 52 Mbps: 1080p 60 sugerida
+
+        j.Esc.YouTubePelaConta = false; j.Esc.ChaveYouTube = "yt"; j.IrPara(1); Application.DoEvents(); Capturar(j, "2-escolhas-chave");
+        Assert.True(Proximo(j).Enabled);
+        j.IrPara(3); Application.DoEvents(); Capturar(j, "4-teste-chave");
+        j.Esc.YouTubePelaConta = true;
 
         j.Esc.ChaveTwitch = ""; j.IrPara(1); Application.DoEvents();
         Assert.False(Proximo(j).Enabled);                    // falta chave: não segue

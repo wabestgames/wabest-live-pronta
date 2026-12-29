@@ -130,7 +130,7 @@ internal sealed class JanelaPrincipal : Form
     {
         var lista = Pilha();
         lista.Controls.Add(Titulo("Onde vai ser a live?"));
-        lista.Controls.Add(Texto("Marque as plataformas e cole a chave de transmissão de cada uma (fica só no seu PC, dentro do OBS).", Cinza));
+        lista.Controls.Add(Texto("Marque as plataformas. No YouTube, você pode conectar a conta; nas outras, cole a chave de transmissão (fica só no seu PC, dentro do OBS).", Cinza));
 
         var mensagens = Texto("", Amarelo, 9.5f);
         void Atualizar()
@@ -140,7 +140,7 @@ internal sealed class JanelaPrincipal : Form
             _proximo.Enabled = pode && Esc.Audio is not null;
         }
 
-        lista.Controls.Add(LinhaPlataforma("YouTube", () => Esc.YouTube, v => Esc.YouTube = v, () => Esc.ChaveYouTube, v => Esc.ChaveYouTube = v, null, Atualizar));
+        lista.Controls.Add(LinhaPlataforma("YouTube", () => Esc.YouTube, v => Esc.YouTube = v, () => Esc.ChaveYouTube, v => Esc.ChaveYouTube = v, null, Atualizar, conta: (() => Esc.YouTubePelaConta, v => Esc.YouTubePelaConta = v)));
         lista.Controls.Add(LinhaPlataforma("Twitch", () => Esc.Twitch, v => Esc.Twitch = v, () => Esc.ChaveTwitch, v => Esc.ChaveTwitch = v, null, Atualizar));
         lista.Controls.Add(LinhaPlataforma("Kick", () => Esc.Kick, v => Esc.Kick = v, () => Esc.ChaveKick, v => Esc.ChaveKick = v,
             ("Servidor (URL do painel da Kick)", () => Esc.ServidorKick, v => Esc.ServidorKick = v), Atualizar));
@@ -181,7 +181,8 @@ internal sealed class JanelaPrincipal : Form
     }
 
     private static Control LinhaPlataforma(string nome, Func<bool> marcado, Action<bool> marcar, Func<string> chave, Action<string> definirChave,
-        (string Rotulo, Func<string> Ler, Action<string> Gravar)? servidor, Action mudou, (string Rotulo, Func<string> Ler, Action<string> Gravar)? apelido = null)
+        (string Rotulo, Func<string> Ler, Action<string> Gravar)? servidor, Action mudou, (string Rotulo, Func<string> Ler, Action<string> Gravar)? apelido = null,
+        (Func<bool> Ler, Action<bool> Gravar)? conta = null)
     {
         var p = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, Margin = new Padding(0, 6, 0, 2), MaximumSize = new Size(840, 0) };
         var chk = new CheckBox { Text = nome == "Outra" ? "Outra plataforma" : nome, AutoSize = false, Width = 185, Height = 30, Checked = marcado(), Font = new Font("Segoe UI", 11.5f, FontStyle.Bold) };
@@ -189,7 +190,19 @@ internal sealed class JanelaPrincipal : Form
         var ver = new CheckBox { Text = "mostrar", AutoSize = true, ForeColor = Cinza, Margin = new Padding(6, 6, 0, 0) };
         ver.CheckedChanged += (_, _) => txt.UseSystemPasswordChar = !ver.Checked;
         txt.TextChanged += (_, _) => { definirChave(txt.Text); mudou(); };
-        p.Controls.AddRange([chk, txt, ver]);
+        p.Controls.Add(chk);
+        RadioButton? pelaConta = null, pelaChave = null; Label? dica = null;
+        if (conta is { } ct)
+        {
+            pelaConta = new RadioButton { Text = "Conectar a conta no OBS (recomendado)", AutoSize = true, Checked = ct.Ler(), Font = new Font("Segoe UI", 10.5f), Margin = new Padding(3, 5, 12, 0) };
+            pelaChave = new RadioButton { Text = "Usar a chave", AutoSize = true, Checked = !ct.Ler(), Font = new Font("Segoe UI", 10.5f), Margin = new Padding(3, 5, 0, 0) };
+            dica = Texto("Você entra na sua conta dentro do OBS, uma vez. A live encerra sozinha ao parar no OBS.", Cinza, 9.5f);
+            dica.Margin = new Padding(194, 2, 0, 0);
+            txt.Margin = new Padding(194, 4, 3, 0);
+            p.Controls.AddRange([pelaConta, pelaChave, dica]);
+            p.SetFlowBreak(pelaChave, true); p.SetFlowBreak(dica, true);
+        }
+        p.Controls.AddRange([txt, ver]);
 
         // nome e servidor (quando existem): cada um na sua linha, alinhados com o campo da chave,
         // e só aparecem com a plataforma marcada
@@ -207,9 +220,16 @@ internal sealed class JanelaPrincipal : Form
         void Habilitar()
         {
             txt.Enabled = ver.Visible = chk.Checked;
+            if (pelaConta is not null)
+            {
+                pelaConta.Visible = pelaChave!.Visible = chk.Checked;
+                dica!.Visible = chk.Checked && pelaConta.Checked;
+                txt.Visible = ver.Visible = chk.Checked && !pelaConta.Checked;
+            }
             foreach (var c in linhas) c.Visible = chk.Checked;
         }
         chk.CheckedChanged += (_, _) => { marcar(chk.Checked); Habilitar(); mudou(); };
+        if (pelaConta is not null) pelaConta.CheckedChanged += (_, _) => { conta!.Value.Gravar(pelaConta.Checked); Habilitar(); mudou(); };
         Habilitar();
         return p;
     }
@@ -266,7 +286,7 @@ internal sealed class JanelaPrincipal : Form
         catch (Exception e) { lista.Controls.Add(Texto(e.Message, Vermelho)); _conteudo.Controls.Add(lista); _proximo.Enabled = false; return; }
 
         var p = _plano;
-        lista.Controls.Add(Texto($"Saída principal do OBS: {p.Principal.NomeExibido}", Color.White, 11f, FontStyle.Bold));
+        lista.Controls.Add(Texto($"Saída principal do OBS: {p.Principal.NomeExibido}{(p.Principal.PelaConta ? (ContaConectada ? " (conta já conectada)" : " (você conecta a conta no OBS depois de configurar)") : "")}", Color.White, 11f, FontStyle.Bold));
         if (p.Adicionais.Count > 0) lista.Controls.Add(Texto($"Junto, pelo plugin Multiple RTMP: {string.Join(", ", p.Adicionais.Select(a => a.NomeExibido))}", Color.White, 11f));
         _faltaPlugin = p.Adicionais.Count > 0 && !TemPlugin(Diag?.Obs.Pasta);
         if (_faltaPlugin)
@@ -404,16 +424,22 @@ internal sealed class JanelaPrincipal : Form
     internal DateTime? ConfiguradoEm;
     internal RelatorioTeste? Relatorio;
 
+    private bool ContaConectada => GeradorPerfilObs.ContaYouTubeConectada(_pastaObsTeste ?? GeradorPerfilObs.PastaObsPadrao);
+
     private void MontarTeste()
     {
+        var conta = Esc.YouTube && Esc.YouTubePelaConta;
         var lista = Pilha();
         lista.Controls.Add(Titulo("Teste de 2 minutos"));
         foreach (var (n, t) in new[]
         {
-            ("1", "Abra o OBS. O perfil \"WABEST Live Pronta\" já está ativo."),
+            ("1", "Abra o OBS. O perfil \"WABEST Live Pronta\" já está ativo."
+                + (conta && !ContaConectada ? " Só na primeira vez: em Configurações > Transmissão, clique em Conectar conta, entre no YouTube, escolha o canal certo e clique em OK." : "")),
             ("2", (Esc.UsarCenasProntas == true ? "Abra o jogo e escolha a cena Gameplay no OBS" : "Abra o jogo e deixe a cena do jogo no ar") + ", como numa live de verdade. No Mixer de áudio, confira se o som do PC não está no mudo."
                 + (Esc.UsarCenasProntas == true ? " Se o jogo não aparecer: dois cliques em Captura de jogo > Modo > Capturar janela específica, e escolha o jogo; ou ligue o olhinho da Captura de tela." : "")),
-            ("3", "Clique em Iniciar transmissão. Para não aparecer ao vivo, no YouTube crie antes uma live Privada; ou use Gravar, que testa só o PC (sem a internet)."
+            ("3", (conta
+                    ? "Clique em Gerenciar transmissão, dê um título, escolha Privada para o teste, deixe Agendar para mais tarde desmarcado e clique em Criar e iniciar transmissão."
+                    : "Clique em Iniciar transmissão." + (Esc.YouTube ? " Para não aparecer ao vivo, no YouTube crie antes uma live Privada." : "")) + " Outra opção é Iniciar gravação, que testa só o PC (sem a internet)."
                 + (Esc.Twitch ? " Na Twitch, a chave com ?bandwidthtest=true no final faz um teste que não aparece no canal; depois, tire esse final para a live de verdade." : "")),
             ("4", "Espere pelo menos 2 minutos e clique em Parar (a transmissão e, se estiver gravando, a gravação)."),
             ("5", "Volte aqui e clique em Ver resultado. O OBS pode continuar aberto."),
@@ -424,11 +450,13 @@ internal sealed class JanelaPrincipal : Form
                 + "Dois cliques em Chat para colar o endereço do chat em janela separada"
                 + (Esc.Twitch ? "; na Twitch é twitch.tv/popout/SEU_CANAL/chat" : "") + (Esc.YouTube ? "; no YouTube ele muda a cada live" : "") + ".", Cinza, 9.5f));
         if (Esc.QuantasPlataformas > 1)
-            lista.Controls.Add(Texto("Todas juntas: confira no menu Perfil se \"WABEST Live Pronta\" está marcado e use só o botão Iniciar transmissão do OBS (painel Controles). Ele liga e desliga todas as plataformas de uma vez. "
+            lista.Controls.Add(Texto($"Todas juntas: confira no menu Perfil se \"WABEST Live Pronta\" está marcado e use só o painel Controles do OBS ({(conta ? "Gerenciar transmissão para começar e Interromper transmissão para parar" : "Iniciar transmissão")}). Ele liga e desliga todas as plataformas de uma vez. "
                 + "O botão Iniciar do painel do plugin liga só aquela plataforma.", Color.White, 10.5f, FontStyle.Bold));
         if (Esc.YouTube)
-            lista.Controls.Add(Texto("YouTube: neste perfil a live vai pela chave, sem conta conectada. Por isso o botão Gerenciar transmissão e o chat do YouTube não aparecem no OBS; use o YouTube Studio. "
-                + "Se preferir os botões, conecte a conta no OBS em Configurações > Transmissão. O canal precisa ter a transmissão ao vivo liberada em youtube.com/features (na primeira vez pode levar até 24 horas).", Cinza, 9.5f));
+            lista.Controls.Add(Texto((conta
+                    ? "YouTube: faça o passo Gerenciar transmissão antes de cada live. Ao parar no OBS, a live encerra sozinha no YouTube em cerca de 1 minuto; confira no YouTube Studio na primeira vez. "
+                    : "YouTube: pela chave, o OBS não mostra Gerenciar transmissão nem o chat, e a live pode continuar aberta depois de parar no OBS: confira e encerre no YouTube Studio. Para encerrar sozinha, volte às Escolhas e use Conectar a conta. ")
+                + "O canal precisa ter a transmissão ao vivo liberada em youtube.com/features (na primeira vez pode levar até 24 horas).", Cinza, 9.5f));
 
         var ver = Botao("▶  Ver resultado", true); ver.Width = 220; ver.Margin = new Padding(0, 12, 0, 8);
         ver.Click += (_, _) =>

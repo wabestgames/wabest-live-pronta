@@ -85,6 +85,32 @@ public sealed class GeradorPerfilObsTests : IDisposable
     }
 
     [Fact]
+    public void Configurar_de_novo_mantem_a_conta_do_YouTube_so_quando_a_pessoa_quer()
+    {
+        PlanoLive Plano(bool conta) => PlanejadorLive.Planejar([new Destino(Plataforma.YouTube, conta ? "" : "yt", PelaConta: conta), Tw], CalculadoraVeredito.Q720p30, Gtx1650, false, 20, null);
+        var pasta = GeradorPerfilObs.Gerar(Plano(true), _obs, new DateTime(2026, 12, 28, 10, 0, 0));
+        Assert.False(GeradorPerfilObs.ContaYouTubeConectada(_obs));
+        Assert.Equal("", (string?)Ler(Path.Combine(pasta, "service.json"))["settings"]!["key"]);
+        Assert.Single(Ler(Path.Combine(pasta, "obs-multi-rtmp.json"))["targets"]!.AsArray());   // a Twitch continua pelo plugin
+
+        // o que o OBS grava quando a pessoa conecta a conta
+        var ini = Path.Combine(pasta, "basic.ini");
+        File.AppendAllLines(ini, ["[Auth]", "Type=YouTube - RTMPS", "", "[YouTube]", "ChannelName=Canal", "[YouTube - RTMPS]", "RefreshToken=LOGIN", "[Outra]", "X=1"]);
+        Assert.True(GeradorPerfilObs.ContaYouTubeConectada(_obs));
+
+        GeradorPerfilObs.Gerar(Plano(true), _obs, new DateTime(2026, 12, 28, 10, 5, 0));
+        var novo = File.ReadAllLines(ini);
+        Assert.Contains("Type=YouTube - RTMPS", novo);
+        Assert.Contains("RefreshToken=LOGIN", novo);
+        Assert.DoesNotContain("X=1", novo);
+        Assert.Single(novo, l => l == "[Video]");
+
+        GeradorPerfilObs.Gerar(Plano(false), _obs, new DateTime(2026, 12, 28, 10, 10, 0));
+        Assert.DoesNotContain("RefreshToken", File.ReadAllText(ini));
+        Assert.False(GeradorPerfilObs.ContaYouTubeConectada(_obs));
+    }
+
+    [Fact]
     public void Voltar_devolve_o_perfil_e_as_cenas_de_antes_mesmo_configurando_duas_vezes()
     {
         var ini = Path.Combine(_obs, "user.ini");

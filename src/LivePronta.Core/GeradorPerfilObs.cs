@@ -29,16 +29,41 @@ public static class GeradorPerfilObs
     public static string Gerar(PlanoLive plano, string pastaObs, DateTime? agora = null)
     {
         var pasta = Path.Combine(pastaObs, "basic", "profiles", PastaPerfil);
+        var login = plano.Principal.PelaConta ? SecoesYouTube(Path.Combine(pasta, "basic.ini")) : [];
         if (Directory.Exists(pasta))
             Directory.Move(pasta, $"{pasta}.antes-{(agora ?? DateTime.Now):yyyyMMdd-HHmmss}");
         Directory.CreateDirectory(pasta);
 
-        File.WriteAllText(Path.Combine(pasta, "basic.ini"), BasicIni(plano), new UTF8Encoding(true));
+        File.WriteAllText(Path.Combine(pasta, "basic.ini"), BasicIni(plano) + string.Concat(login.Select(l => l + Environment.NewLine)), new UTF8Encoding(true));
         Escrever(Path.Combine(pasta, "service.json"), Servico(plano.Principal));
         Escrever(Path.Combine(pasta, "streamEncoder.json"), ParametrosVideo(plano.CodificacaoPrincipal));
         if (plano.Adicionais.Count > 0)
             Escrever(Path.Combine(pasta, "obs-multi-rtmp.json"), MultiRtmp(plano));
         return pasta;
+    }
+
+    /// <summary>A pessoa já conectou a conta do YouTube no perfil do programa?</summary>
+    public static bool ContaYouTubeConectada(string pastaObs) =>
+        SecoesYouTube(Path.Combine(pastaObs, "basic", "profiles", PastaPerfil, "basic.ini")).Any(l => l.StartsWith("RefreshToken=", StringComparison.Ordinal) && l.Length > "RefreshToken=".Length);
+
+    /// <summary>
+    /// As seções que o próprio OBS gravou sobre a conta do YouTube neste perfil. Servem só para não pedir o login de novo
+    /// quando o MESMO perfil é refeito: nunca vêm de outro perfil, nem vão para a tela, relatório ou arquivo do programa.
+    /// </summary>
+    private static List<string> SecoesYouTube(string ini)
+    {
+        var l = new List<string>();
+        if (!File.Exists(ini)) return l;
+        var linhas = File.ReadAllLines(ini, Encoding.UTF8);
+        if (!linhas.Any(x => x.Trim().StartsWith("Type=YouTube", StringComparison.Ordinal))) return l;   // [Auth] de outra plataforma não serve
+        var dentro = false;
+        foreach (var x in linhas)
+        {
+            var t = x.Trim();
+            if (t.StartsWith('[') && t.EndsWith(']')) dentro = t == "[Auth]" || t.StartsWith("[YouTube", StringComparison.Ordinal);
+            if (dentro && t.Length > 0) l.Add(x);
+        }
+        return l;
     }
 
     /// <summary>

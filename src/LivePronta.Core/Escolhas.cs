@@ -13,6 +13,8 @@ public sealed class Escolhas
     public bool Kick { get; set; }
     public bool Outra { get; set; }
 
+    /// <summary>YouTube pela conta conectada no OBS (a live encerra sozinha) em vez da chave.</summary>
+    public bool YouTubePelaConta { get; set; } = true;
     public string ChaveYouTube { get; set; } = "";
     public string ChaveTwitch { get; set; } = "";
     public string ChaveKick { get; set; } = "";
@@ -37,7 +39,7 @@ public sealed class Escolhas
     public IReadOnlyList<Destino> Destinos()
     {
         var l = new List<Destino>();
-        if (YouTube) l.Add(new Destino(Plataforma.YouTube, ChaveYouTube));
+        if (YouTube) l.Add(YouTubePelaConta ? new Destino(Plataforma.YouTube, "", PelaConta: true) : new Destino(Plataforma.YouTube, ChaveYouTube));
         if (Twitch) l.Add(new Destino(Plataforma.Twitch, ChaveTwitch));
         if (Kick) l.Add(new Destino(Plataforma.Kick, ChaveKick, ServidorKick));
         if (Outra) l.Add(new Destino(Plataforma.Outra, ChaveOutra, ServidorOutra, NomeOutra));
@@ -99,7 +101,7 @@ public static class RegrasEscolhas
 
     // ---------- última escolha (sem chaves) ----------
 
-    private sealed record Salvo(bool YouTube, bool Twitch, bool Kick, bool Outra, string ServidorKick, string NomeOutra, string ServidorOutra, int Qualidade, string? Audio, bool? UsarCenasProntas = null, PosicaoCamera CameraNoJogo = PosicaoCamera.CentroDeBaixo);
+    private sealed record Salvo(bool YouTube, bool Twitch, bool Kick, bool Outra, string ServidorKick, string NomeOutra, string ServidorOutra, int Qualidade, string? Audio, bool? UsarCenasProntas = null, PosicaoCamera CameraNoJogo = PosicaoCamera.CentroDeBaixo, bool YouTubePelaConta = true);
 
     public static string ArquivoPadrao => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WABEST Live Pronta", "escolhas.json");
@@ -107,7 +109,7 @@ public static class RegrasEscolhas
     public static void Salvar(Escolhas e, string arquivo)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(arquivo)!);
-        var s = new Salvo(e.YouTube, e.Twitch, e.Kick, e.Outra, e.ServidorKick, e.NomeOutra, e.ServidorOutra, e.Qualidade, e.Audio, e.UsarCenasProntas, e.CameraNoJogo);
+        var s = new Salvo(e.YouTube, e.Twitch, e.Kick, e.Outra, e.ServidorKick, e.NomeOutra, e.ServidorOutra, e.Qualidade, e.Audio, e.UsarCenasProntas, e.CameraNoJogo, e.YouTubePelaConta);
         File.WriteAllText(arquivo, JsonSerializer.Serialize(s, new JsonSerializerOptions { WriteIndented = true }));
     }
 
@@ -119,7 +121,7 @@ public static class RegrasEscolhas
                 return new Escolhas
                 {
                     YouTube = s.YouTube, Twitch = s.Twitch, Kick = s.Kick, Outra = s.Outra, ServidorKick = s.ServidorKick ?? "",
-                    NomeOutra = s.NomeOutra ?? "", ServidorOutra = s.ServidorOutra ?? "", Qualidade = s.Qualidade, Audio = s.Audio, UsarCenasProntas = s.UsarCenasProntas, CameraNoJogo = s.CameraNoJogo,
+                    NomeOutra = s.NomeOutra ?? "", ServidorOutra = s.ServidorOutra ?? "", Qualidade = s.Qualidade, Audio = s.Audio, UsarCenasProntas = s.UsarCenasProntas, CameraNoJogo = s.CameraNoJogo, YouTubePelaConta = s.YouTubePelaConta,
                 };
         }
         catch (JsonException) { }

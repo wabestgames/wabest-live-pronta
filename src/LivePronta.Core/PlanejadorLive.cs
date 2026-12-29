@@ -2,11 +2,14 @@ namespace LivePronta.Core;
 
 public enum Plataforma { YouTube, Twitch, Kick, Outra }
 
-/// <summary>Um destino da live. A chave nunca aparece em texto: o ToString a esconde.</summary>
-public sealed record Destino(Plataforma Plataforma, string Chave, string? Servidor = null, string? Nome = null)
+/// <summary>
+/// Um destino da live. A chave nunca aparece em texto: o ToString a esconde.
+/// PelaConta (só YouTube): a pessoa conecta a conta dentro do OBS e o próprio OBS cria, preenche a chave e encerra a live.
+/// </summary>
+public sealed record Destino(Plataforma Plataforma, string Chave, string? Servidor = null, string? Nome = null, bool PelaConta = false)
 {
     public string NomeExibido => Plataforma == Plataforma.Outra ? (string.IsNullOrWhiteSpace(Nome) ? "Outra plataforma" : Nome!.Trim()) : Plataforma.ToString();
-    public bool TemChave => !string.IsNullOrWhiteSpace(Chave);
+    public bool TemChave => PelaConta || !string.IsNullOrWhiteSpace(Chave);
 
     /// <summary>Servidor de cada plataforma. Kick e Outra usam o que a pessoa colou do painel da plataforma.</summary>
     public string? ServidorEfetivo => Plataforma switch
@@ -16,7 +19,7 @@ public sealed record Destino(Plataforma Plataforma, string Chave, string? Servid
         _ => string.IsNullOrWhiteSpace(Servidor) ? null : Servidor.Trim(),
     };
 
-    public override string ToString() => $"{NomeExibido} ({(TemChave ? "chave colada" : "sem chave")})";
+    public override string ToString() => $"{NomeExibido} ({(PelaConta ? "conta conectada no OBS" : TemChave ? "chave colada" : "sem chave")})";
 }
 
 public enum TipoCodificador { Nvenc, QuickSync, Amf, X264 }
